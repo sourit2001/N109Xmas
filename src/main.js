@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -12,6 +12,7 @@ import { AudioManager } from './audio/AudioManager.js';
 import { POLAROID_QUOTES, VOICE_LINES } from './config/voiceLines.js';
 import { HeroChristmasTree } from './scene/HeroChristmasTree.js';
 import { FireworkSystem } from './scene/FireworkSystem.js';
+import { GothicLivingRoom } from './scene/GothicLivingRoom.js';
 
 /* ============================================================================
  * 1. 全局状态与 DOM 引用
@@ -21,6 +22,7 @@ const state = {
   selectedOrnament: 'ruby_orb',
   placedOrnamentsCount: 0,
   mood: 'warm', // 'warm' | 'midnight'
+  autoRotate: false,
   voiceCycleCounters: {},
   latestPolaroidUrl: null,
 };
@@ -42,6 +44,8 @@ const dialogueSpeaker = document.getElementById('dialogue-speaker');
 const dialogueText = document.getElementById('dialogue-text');
 const voiceIndicator = document.getElementById('voice-indicator');
 const slotCounterEl = document.getElementById('slot-counter');
+const btnAutoRotate = document.getElementById('btn-autorotate');
+const autorotateLabelEl = document.getElementById('autorotate-label');
 const btnScatterToggle = document.getElementById('btn-scatter-toggle');
 const scatterIconEl = document.getElementById('scatter-icon');
 const scatterLabelEl = document.getElementById('scatter-label');
@@ -55,231 +59,86 @@ const btnPolaroidClose = document.getElementById('btn-polaroid-close');
 const btnPolaroidDownload = document.getElementById('btn-polaroid-download');
 
 /* ============================================================================
- * 2. Three.js 场景、真 360° 相机与 UnrealBloomPass 后期泛光
+ * 2. Three.js 场景、RoomEnvironment PBR 反射与 UnrealBloomPass 后期
  * ============================================================================ */
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x09080d);
-scene.fog = new THREE.FogExp2(0x09080d, 0.022);
+scene.fog = new THREE.FogExp2(0x09080d, 0.016);
 
 const camera = new THREE.PerspectiveCamera(
-  48,
+  50,
   window.innerWidth / window.innerHeight,
   0.1,
   65,
 );
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 2.55, 8.6);
+const DEFAULT_CAM_POS = new THREE.Vector3(0, 2.55, 7.85);
 const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 2.65, 0);
 camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
-  preserveDrawingBuffer: true, // 支持 360° 任意视角拍立得截图
+  preserveDrawingBuffer: true, // 支持 360° 任意角度拍立得截图
   powerPreference: 'high-performance',
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.98;
 container.appendChild(renderer.domElement);
 
-// 真 360° OrbitControls：无死角水平 360° 自由环顾 + 俯仰与缩放防穿模限制
+// IBL 环境反射贴图，确保红宝石、暗金齿轮与巴洛克沙发金属件高光逼真
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.62;
+
+// 真 360° OrbitControls：四面房间完全不同，无死角自由拖动旋转与拉近特写
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.dampingFactor = 0.055;
+controls.dampingFactor = 0.06;
 controls.enablePan = false;
+controls.enableRotate = true;
+controls.rotateSpeed = 0.85;
 controls.target.copy(DEFAULT_CAM_TARGET);
 controls.minAzimuthAngle = -Infinity;
 controls.maxAzimuthAngle = Infinity;
-controls.minPolarAngle = 0.28;
+controls.minPolarAngle = 0.25;
 controls.maxPolarAngle = Math.PI * 0.482;
-controls.minDistance = 4.0;
-controls.maxDistance = 12.6;
+controls.minDistance = 3.6;
+controls.maxDistance = 8.2; // 始终位于房间内部 (halfSize = 8.8) 绝不穿墙
+controls.autoRotate = false;
+controls.autoRotateSpeed = 1.15;
 controls.update();
 
-// PostProcessing：校准 threshold=0.86，让圣诞树灯海、树顶星芒、烟花与地面倒影散发温暖辉光
+// 后期泛光：高阈值 0.96，仅让圣诞树灯珠、树顶星芒、烟花与壁炉火芯泛光，保留深绿松针与红金球高对比质感
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.62, // strength
-  0.52, // radius
-  0.86, // threshold
+  0.38, // strength
+  0.38, // radius
+  0.96, // threshold
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 /* ============================================================================
- * 3. 360° 无缝哥特穹顶大厅 + HDRI 环境反射 + 实时镜面 Reflector 地板
+ * 3. 基础照明与柔和粒子纹理
  * ============================================================================ */
-let rotundaWallMat = null;
-let ceilingDomeMat = null;
-let floorGlazeMat = null;
-const chandelierCandles = [];
-
-function build360GothicRotunda() {
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  pmremGenerator.compileEquirectangularShader();
-
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    // 1. 直接提取全景图作为 360° PBR 环境光反射源，让 360 颗红金彩球真实反射周围客厅
-    const envTex = new THREE.Texture(img);
-    envTex.mapping = THREE.EquirectangularReflectionMapping;
-    envTex.colorSpace = THREE.SRGBColorSpace;
-    envTex.needsUpdate = true;
-    scene.environment = pmremGenerator.fromEquirectangular(envTex).texture;
-    scene.environmentIntensity = 1.25;
-
-    // 2. 裁取全景墙面中段 (y: 16%..76%) 并做无缝镜像平铺到 360° 哥特圆形厅内壁
-    const sliceCanvas = document.createElement('canvas');
-    sliceCanvas.width = 2048;
-    sliceCanvas.height = 1024;
-    const sctx = sliceCanvas.getContext('2d');
-    const sy = Math.floor(img.height * 0.16);
-    const sh = Math.floor(img.height * 0.6);
-    sctx.drawImage(img, 0, sy, img.width, sh, 0, 0, 2048, 1024);
-
-    const wallTex = new THREE.CanvasTexture(sliceCanvas);
-    wallTex.colorSpace = THREE.SRGBColorSpace;
-    wallTex.wrapS = THREE.MirroredRepeatWrapping;
-    wallTex.wrapT = THREE.ClampToEdgeWrapping;
-    wallTex.repeat.set(2, 1);
-    wallTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-
-    if (rotundaWallMat) {
-      rotundaWallMat.map = wallTex;
-      rotundaWallMat.needsUpdate = true;
-    }
-  };
-  img.src = '/textures/gothic_hall_360.jpg';
-
-  // 360° 哥特环形墙体
-  rotundaWallMat = new THREE.MeshBasicMaterial({
-    color: 0xd8c8ba,
-    side: THREE.BackSide,
-  });
-  const rotundaWall = new THREE.Mesh(
-    new THREE.CylinderGeometry(14.8, 14.8, 11.4, 72, 1, true),
-    rotundaWallMat,
-  );
-  rotundaWall.position.y = 5.4;
-  scene.add(rotundaWall);
-
-  // 顶部暗黑哥特穹顶天幕（含径向暗金肋拱与环形王冠吊灯）
-  ceilingDomeMat = new THREE.MeshStandardMaterial({
-    color: 0x100e14,
-    roughness: 0.85,
-    metalness: 0.25,
-    side: THREE.BackSide,
-  });
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(15.0, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.45),
-    ceilingDomeMat,
-  );
-  dome.position.y = 6.2;
-  scene.add(dome);
-
-  // 顶部哥特黑金王冠吊灯
-  const chandelier = new THREE.Group();
-  chandelier.position.set(0, 8.85, 0);
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8af6c, metalness: 0.9, roughness: 0.22 });
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x15141a, metalness: 0.7, roughness: 0.35 });
-
-  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.08, 10, 48), ironMat);
-  outerRing.rotation.x = Math.PI / 2;
-  const goldRim = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.025, 8, 48), goldMat);
-  goldRim.rotation.x = Math.PI / 2;
-  goldRim.position.y = -0.05;
-  chandelier.add(outerRing, goldRim);
-
-  for (let i = 0; i < 12; i += 1) {
-    const a = (i / 12) * Math.PI * 2;
-    const x = Math.cos(a) * 2.15;
-    const z = Math.sin(a) * 2.15;
-    const candle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.028, 0.22, 8),
-      new THREE.MeshStandardMaterial({ color: 0xf5ecd8, roughness: 0.6 }),
-    );
-    candle.position.set(x, 0.14, z);
-    const flame = new THREE.Mesh(
-      new THREE.SphereGeometry(0.042, 8, 8),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.55, 0.7) }),
-    );
-    flame.position.set(x, 0.29, z);
-    flame.userData.phase = i * 0.6;
-    chandelierCandles.push(flame);
-    chandelier.add(candle, flame);
-  }
-  scene.add(chandelier);
-
-  // 实时镜面反射地板 (Three.js Reflector) — 复刻参考图地面华丽的金色圣诞树倒影！
-  const mirrorFloor = new Reflector(new THREE.CircleGeometry(14.8, 64), {
-    clipBias: 0.003,
-    textureWidth: Math.min(1024, Math.floor(window.innerWidth * 0.75)),
-    textureHeight: Math.min(1024, Math.floor(window.innerHeight * 0.75)),
-    color: 0x7a6554,
-  });
-  mirrorFloor.rotation.x = -Math.PI / 2;
-  mirrorFloor.position.y = 0;
-  scene.add(mirrorFloor);
-
-  // 叠加半透明暗黑大理石釉面纹理，控制反光质感并自然过渡到周边墙体
-  const glazeCanvas = document.createElement('canvas');
-  glazeCanvas.width = 512;
-  glazeCanvas.height = 512;
-  const gctx = glazeCanvas.getContext('2d');
-  const rad = gctx.createRadialGradient(256, 256, 24, 256, 256, 256);
-  rad.addColorStop(0, 'rgba(14, 11, 16, 0.34)');
-  rad.addColorStop(0.48, 'rgba(12, 9, 14, 0.56)');
-  rad.addColorStop(0.85, 'rgba(10, 8, 12, 0.86)');
-  rad.addColorStop(1, 'rgba(8, 7, 10, 0.96)');
-  gctx.fillStyle = rad;
-  gctx.fillRect(0, 0, 512, 512);
-
-  // 细腻的暗金大理石圆环纹路
-  gctx.strokeStyle = 'rgba(216, 175, 108, 0.16)';
-  gctx.lineWidth = 2;
-  [92, 165, 224].forEach((r) => {
-    gctx.beginPath();
-    gctx.arc(256, 256, r, 0, Math.PI * 2);
-    gctx.stroke();
-  });
-
-  const glazeTex = new THREE.CanvasTexture(glazeCanvas);
-  glazeTex.colorSpace = THREE.SRGBColorSpace;
-  floorGlazeMat = new THREE.MeshBasicMaterial({
-    map: glazeTex,
-    transparent: true,
-    depthWrite: false,
-  });
-  const glazeMesh = new THREE.Mesh(new THREE.CircleGeometry(14.8, 64), floorGlazeMat);
-  glazeMesh.rotation.x = -Math.PI / 2;
-  glazeMesh.position.y = 0.004;
-  scene.add(glazeMesh);
-}
-
-/* ============================================================================
- * 4. 场景照明系统（暖金内发光 + 环绕冷月边光）
- * ============================================================================ */
-const ambientLight = new THREE.AmbientLight(0x2d2430, 0.85);
+const ambientLight = new THREE.AmbientLight(0x28202c, 0.55);
 scene.add(ambientLight);
 
-const treeCoreLightLow = new THREE.PointLight(0xffad48, 9.5, 16, 1.4);
+const treeCoreLightLow = new THREE.PointLight(0xffad48, 3.6, 14, 1.5);
 treeCoreLightLow.position.set(0, 1.65, 0);
 scene.add(treeCoreLightLow);
 
-const treeCoreLightHigh = new THREE.PointLight(0xffcc78, 7.2, 14, 1.4);
+const treeCoreLightHigh = new THREE.PointLight(0xffcc78, 2.8, 12, 1.5);
 treeCoreLightHigh.position.set(0, 3.85, 0);
 scene.add(treeCoreLightHigh);
 
 const rimLightCool = new THREE.DirectionalLight(0x6c88c4, 0.72);
-rimLightCool.position.set(-6, 7, -5);
+rimLightCool.position.set(-5, 7, 5);
 scene.add(rimLightCool);
 
-/* ============================================================================
- * 5. 公共柔和光斑纹理与交互对象注册
- * ============================================================================ */
 const interactiveRoots = [];
 
 function registerInteractive(object3D, id, label) {
@@ -306,7 +165,7 @@ function createSoftBokehTexture() {
 
 const softBokehTex = createSoftBokehTexture();
 
-// 一次性点击星尘爆发
+// 点击星尘爆发
 const sparkleBursts = [];
 function spawnSparkleBurst(worldPos, colorHex = 0xffcf7a, count = 38) {
   const posArr = new Float32Array(count * 3);
@@ -340,8 +199,10 @@ function spawnSparkleBurst(worldPos, colorHex = 0xffcf7a, count = 38) {
 }
 
 /* ============================================================================
- * 6. 核心区 1：居中 C 位 3D 高光覆雪粒子圣诞树 + 礼物底座
+ * 4. 装配真 360° 四面各异哥特客厅 + 圣诞树 + 梅菲斯特 + 烟花
  * ============================================================================ */
+const livingRoom = new GothicLivingRoom(scene, softBokehTex, registerInteractive);
+
 const heroTree = new HeroChristmasTree({
   height: 5.35,
   baseRadius: 1.88,
@@ -360,7 +221,7 @@ registerInteractive(
   '丝绒圣诞礼物堆 · 点击拆开惊喜',
 );
 
-// 拆礼盒后在礼盒上方浮现旋转的鸽血红宝石胸针
+// 拆礼盒后浮现旋转的鸽血红宝石胸针
 const giftBroochGroup = new THREE.Group();
 giftBroochGroup.position.set(0, 1.05, 2.05);
 giftBroochGroup.visible = false;
@@ -384,20 +245,14 @@ giftBroochGroup.visible = false;
   scene.add(giftBroochGroup);
 }
 
-/* ============================================================================
- * 7. 核心区 2：3D 梅菲斯特 (MEPHISTO_RAVEN) 停栖在暗金球形落地灯架上
- * ============================================================================ */
+// 3D 梅菲斯特停栖在暖金球形落地灯架上
 const mephistoGroup = new THREE.Group();
 let mephistoLeftWing = null;
 let mephistoRightWing = null;
 let mephistoFlapTime = 0;
 
 function buildMephistoPerch() {
-  /*
-   * 【替换为自定义 .glb 梅菲斯特模型位置】
-   * 使用 GLTFLoader 加载 '/models/mephisto_raven.glb' 放入 mephistoGroup 即可。
-   */
-  mephistoGroup.position.set(2.85, 0, 1.45);
+  mephistoGroup.position.set(2.65, 0, 1.45);
   mephistoGroup.rotation.y = -0.52;
 
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8af6c, metalness: 0.92, roughness: 0.2 });
@@ -407,13 +262,11 @@ function buildMephistoPerch() {
     roughness: 0.28,
   });
 
-  // 华丽暗金球形灯柱（呼应参考图球形落地灯 + 浑天仪挂坠）
   const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.08, 20), goldMat);
   baseDisc.position.y = 0.04;
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.042, 1.52, 12), goldMat);
   stem.position.y = 0.8;
 
-  // 球形暖光灯罩
   const lampDome = new THREE.Mesh(
     new THREE.SphereGeometry(0.24, 24, 18),
     new THREE.MeshStandardMaterial({
@@ -434,7 +287,6 @@ function buildMephistoPerch() {
   const lampLocalLight = new THREE.PointLight(0xffb45a, 3.2, 6.5, 1.6);
   lampLocalLight.position.set(0, 1.55, 0);
 
-  // 垂悬小型暗金浑天仪挂饰
   const armillary = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.01, 8, 20), goldMat);
   armillary.position.set(0.18, 1.38, 0.08);
   const armillary2 = armillary.clone();
@@ -442,7 +294,6 @@ function buildMephistoPerch() {
 
   mephistoGroup.add(baseDisc, stem, lampDome, lampHood, lampLocalLight, armillary, armillary2);
 
-  // 梅菲斯特黑乌鸦本体（精致分件：躯干、胸羽、头部、弯喙、可扇动双翅、扇尾、猩红电子眼）
   const raven = new THREE.Group();
   raven.position.set(0, 1.94, 0);
 
@@ -477,7 +328,6 @@ function buildMephistoPerch() {
   raven.add(torso, head, beak, mephistoLeftWing, mephistoRightWing, tail);
   mephistoGroup.add(raven);
 
-  // 隐形交互碰撞盒覆盖灯座与梅菲斯特
   const ravenHit = new THREE.Mesh(
     new THREE.CylinderGeometry(0.48, 0.48, 2.55, 12),
     new THREE.MeshBasicMaterial({ visible: false }),
@@ -489,17 +339,20 @@ function buildMephistoPerch() {
   scene.add(mephistoGroup);
 }
 
-/* ============================================================================
- * 8. 360° 冬夜暖金烟花与飘雪系统
- * ============================================================================ */
+buildMephistoPerch();
 const fireworkSystem = new FireworkSystem(scene, softBokehTex);
 
 /* ============================================================================
- * 9. 对话字幕、好感度与镜头特写过渡
+ * 5. 对话字幕、好感度与镜头交互
  * ============================================================================ */
 let typewriterTimer = null;
 let cameraFocusAnim = null;
 let giftOpened = false;
+
+// 用户手动拖拽视角时立即释放特写动画，绝不锁死 360° 操作
+controls.addEventListener('start', () => {
+  cameraFocusAnim = null;
+});
 
 function addAffection(delta) {
   if (!delta) return;
@@ -551,7 +404,7 @@ function triggerDialogue(categoryKey) {
   });
 }
 
-function focusCameraTemporarily(targetPos, targetLookAt, holdMs = 3000) {
+function focusCameraTemporarily(targetPos, targetLookAt, holdMs = 2800) {
   cameraFocusAnim = {
     goalPos: targetPos.clone(),
     goalTarget: targetLookAt.clone(),
@@ -560,8 +413,15 @@ function focusCameraTemporarily(targetPos, targetLookAt, holdMs = 3000) {
   };
 }
 
+function handleOrnamentAttachResult(res) {
+  state.placedOrnamentsCount = res.placed;
+  slotCounterEl.textContent = `已挂 ${res.placed} / ${res.total}`;
+  audioManager.playSfx('chime');
+  triggerDialogue(res.isFull ? 'CHRISTMAS_TREE_FULL' : 'CHRISTMAS_TREE');
+}
+
 /* ============================================================================
- * 10. Raycaster 360° 悬停星尘拨动 + 点击交互
+ * 6. Raycaster 悬停与点击交互
  * ============================================================================ */
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -581,7 +441,6 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   updatePointer(e);
   raycaster.setFromCamera(pointer, camera);
 
-  // 粒子圣诞树实时 3D 星尘拨动波纹
   const treeHits = raycaster.intersectObject(heroTree.hitProxy, false);
   if (treeHits.length > 0) {
     heroTree.setHoverPoint(treeHits[0].point);
@@ -593,7 +452,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (hits.length > 0) {
     renderer.domElement.style.cursor = 'pointer';
     hoverTooltip.textContent = hits[0].object.userData.label;
-    hoverTooltip.style.left = `${e.clientX}px`;
+    hoverTooltip.style.left = `${Math.min(window.innerWidth - 110, Math.max(110, e.clientX))}px`;
     hoverTooltip.style.top = `${e.clientY}px`;
     hoverTooltip.classList.remove('hidden');
     return;
@@ -621,15 +480,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const id = hit.object.userData.interactiveId;
 
   if (id === 'CHRISTMAS_TREE') {
-    const res = heroTree.attachOrnament(state.selectedOrnament, hit.point);
-    state.placedOrnamentsCount = res.placed;
-    slotCounterEl.textContent = `${res.placed} / ${res.total}`;
-    audioManager.playSfx('chime');
-    triggerDialogue(res.isFull ? 'CHRISTMAS_TREE_FULL' : 'CHRISTMAS_TREE');
+    handleOrnamentAttachResult(heroTree.attachOrnament(state.selectedOrnament, hit.point));
   } else if (id === 'MEPHISTO_RAVEN') {
     mephistoFlapTime = 1.35;
     audioManager.playSfx('crow');
-    spawnSparkleBurst(new THREE.Vector3(2.85, 2.2, 1.45), 0xe62042, 34);
+    spawnSparkleBurst(new THREE.Vector3(2.65, 2.2, 1.45), 0xe62042, 34);
     triggerDialogue('MEPHISTO_RAVEN');
   } else if (id === 'GIFT_BOX') {
     giftOpened = !giftOpened;
@@ -640,15 +495,24 @@ renderer.domElement.addEventListener('pointerup', (e) => {
       focusCameraTemporarily(
         new THREE.Vector3(0.4, 1.65, 4.7),
         new THREE.Vector3(0, 0.75, 1.4),
-        3400,
+        3200,
       );
     }
     triggerDialogue('GIFT_BOX');
+  } else if (id === 'FIREPLACE') {
+    const level = livingRoom.cycleFireLevel();
+    audioManager.setFireLevel(level);
+    audioManager.playSfx('chime');
+    spawnSparkleBurst(new THREE.Vector3(0, 1.2, -7.8), 0xff9442, 32);
+    triggerDialogue('FIREPLACE');
+  } else if (id === 'GUN_WALL') {
+    audioManager.playSfx('chime');
+    triggerDialogue('GUN_WALL');
   }
 });
 
 /* ============================================================================
- * 11. UI 按钮绑定（进入客厅、音轨静音、散开、放烟花、氛围、拍立得）
+ * 7. UI 按钮绑定（进入客厅、直接点击挂饰、360环视、散开、放烟花、氛围、拍立得）
  * ============================================================================ */
 btnEnter.addEventListener('click', async () => {
   await audioManager.unlock();
@@ -666,12 +530,21 @@ btnAmbientMute.addEventListener('click', () => {
   btnAmbientMute.classList.toggle('active', !muted);
 });
 
+// 左下角挂饰按钮：点一下直接切换款式并飞挂到圣诞树上！
 document.querySelectorAll('.ornament-chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.ornament-chip').forEach((b) => b.classList.remove('selected'));
     btn.classList.add('selected');
     state.selectedOrnament = btn.dataset.ornament || 'ruby_orb';
+    handleOrnamentAttachResult(heroTree.attachOrnamentAuto(state.selectedOrnament, camera));
   });
+});
+
+btnAutoRotate.addEventListener('click', () => {
+  state.autoRotate = !state.autoRotate;
+  controls.autoRotate = state.autoRotate;
+  btnAutoRotate.classList.toggle('action-btn-gold', state.autoRotate);
+  autorotateLabelEl.textContent = state.autoRotate ? '暂停环视' : '360° 环视';
 });
 
 btnScatterToggle.addEventListener('click', () => {
@@ -692,21 +565,20 @@ btnFirework.addEventListener('click', () => {
 
 btnMoodToggle.addEventListener('click', () => {
   state.mood = state.mood === 'warm' ? 'midnight' : 'warm';
+  livingRoom.setMood(state.mood);
   if (state.mood === 'warm') {
     moodLabelEl.textContent = '暖金辉光';
-    if (rotundaWallMat) rotundaWallMat.color.setHex(0xd8c8ba);
-    ambientLight.color.setHex(0x2d2430);
-    ambientLight.intensity = 0.85;
-    treeCoreLightLow.intensity = 9.5;
-    treeCoreLightHigh.intensity = 7.2;
+    ambientLight.color.setHex(0x28202c);
+    ambientLight.intensity = 0.55;
+    treeCoreLightLow.intensity = 3.6;
+    treeCoreLightHigh.intensity = 2.8;
     triggerDialogue('MOOD_WARM');
   } else {
     moodLabelEl.textContent = '静谧星夜';
-    if (rotundaWallMat) rotundaWallMat.color.setHex(0x6e7da8);
     ambientLight.color.setHex(0x13192b);
-    ambientLight.intensity = 0.45;
-    treeCoreLightLow.intensity = 7.2;
-    treeCoreLightHigh.intensity = 5.4;
+    ambientLight.intensity = 0.34;
+    treeCoreLightLow.intensity = 2.6;
+    treeCoreLightHigh.intensity = 2.0;
     triggerDialogue('MOOD_MIDNIGHT');
   }
 });
@@ -806,11 +678,8 @@ btnPolaroidDownload.addEventListener('click', () => {
 });
 
 /* ============================================================================
- * 12. 场景装配与主渲染循环
+ * 8. 主渲染循环与响应式缩放
  * ============================================================================ */
-build360GothicRotunda();
-buildMephistoPerch();
-
 const clock = new THREE.Clock();
 
 function animate() {
@@ -818,24 +687,16 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // 1. 圣诞树粒子、覆雪松枝、360 彩球与八芒星芒更新
+  livingRoom.update(elapsed);
   heroTree.update(dt, elapsed, camera);
-
-  // 2. 360° 烟花与飘雪系统更新
   fireworkSystem.update(dt, elapsed);
 
-  // 3. 树心暖金光微微脉动 + 吊灯烛火轻晃
   const warmPulse = 1 + Math.sin(elapsed * 2.6) * 0.08;
-  const baseLow = state.mood === 'warm' ? 9.5 : 7.2;
-  const baseHigh = state.mood === 'warm' ? 7.2 : 5.4;
+  const baseLow = state.mood === 'warm' ? 3.6 : 2.6;
+  const baseHigh = state.mood === 'warm' ? 2.8 : 2.0;
   treeCoreLightLow.intensity = baseLow * warmPulse;
   treeCoreLightHigh.intensity = baseHigh * warmPulse;
 
-  chandelierCandles.forEach((f) => {
-    f.scale.setScalar(0.85 + 0.25 * Math.sin(elapsed * 7.5 + f.userData.phase));
-  });
-
-  // 4. 梅菲斯特扇翅动画
   if (mephistoFlapTime > 0 && mephistoLeftWing && mephistoRightWing) {
     mephistoFlapTime = Math.max(0, mephistoFlapTime - dt);
     const flap = Math.sin(mephistoFlapTime * 22) * 0.68;
@@ -846,13 +707,11 @@ function animate() {
     mephistoRightWing.rotation.z *= 0.85;
   }
 
-  // 5. 礼盒红宝石胸针悬浮旋转
   if (giftBroochGroup.visible) {
     giftBroochGroup.rotation.y += dt * 1.4;
     giftBroochGroup.position.y = 1.05 + Math.sin(elapsed * 2.4) * 0.06;
   }
 
-  // 6. 一次性点击星尘爆发更新
   for (let i = sparkleBursts.length - 1; i >= 0; i -= 1) {
     const b = sparkleBursts[i];
     b.age += dt;
@@ -873,7 +732,6 @@ function animate() {
     }
   }
 
-  // 7. 礼盒特写平滑镜头过渡
   if (cameraFocusAnim) {
     const nowMs = performance.now();
     const goalPos = cameraFocusAnim.returning ? DEFAULT_CAM_POS : cameraFocusAnim.goalPos;

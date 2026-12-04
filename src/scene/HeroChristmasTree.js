@@ -53,38 +53,38 @@ export class HeroChristmasTree {
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 256, 256);
 
-    // 中心深木枝干
+    // 中心深木枝干：从顶部树干根部 (y=14) 向下向外延伸到枝梢 (y=242)
     ctx.strokeStyle = '#2d1c12';
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(128, 244);
-    ctx.lineTo(128, 28);
+    ctx.moveTo(128, 14);
+    ctx.lineTo(128, 240);
     ctx.stroke();
 
-    // 放射状浓密松针 + 梢部白雪霜色
-    for (let i = 0; i < 145; i += 1) {
-      const t = i / 145;
-      const stemY = 236 - t * 204;
-      const spread = (1 - t * 0.72) * 105;
+    // 松针从根部向下、向外自然层叠展开 + 梢部白雪覆霜
+    for (let i = 0; i < 160; i += 1) {
+      const t = i / 160; // 0 = 根部, 1 = 枝梢
+      const stemY = 20 + t * 212;
+      const spread = (1 - t * 0.65) * 102;
       const side = i % 2 === 0 ? -1 : 1;
-      const len = spread * (0.65 + Math.random() * 0.45);
+      const len = spread * (0.62 + Math.random() * 0.45);
       const endX = 128 + side * len;
-      const endY = stemY - 22 - Math.random() * 28;
+      const endY = Math.min(252, stemY + 18 + Math.random() * 24);
 
-      ctx.strokeStyle = i % 3 === 0 ? '#0d3622' : i % 3 === 1 ? '#175234' : '#216641';
+      ctx.strokeStyle = i % 3 === 0 ? '#082918' : i % 3 === 1 ? '#114228' : '#195434';
       ctx.lineWidth = 2.6 + Math.random() * 1.8;
       ctx.beginPath();
       ctx.moveTo(128, stemY);
       ctx.lineTo(endX, endY);
       ctx.stroke();
 
-      // 枝梢白雪覆霜
-      if (Math.random() > 0.42) {
-        ctx.strokeStyle = 'rgba(242, 247, 255, 0.85)';
-        ctx.lineWidth = 2.2;
+      // 枝叶外缘轻覆一层自然白雪
+      if (Math.random() > 0.68) {
+        ctx.strokeStyle = 'rgba(235, 242, 255, 0.72)';
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
-        ctx.moveTo(128 + side * len * 0.62, stemY - 14);
+        ctx.moveTo(128 + side * len * 0.68, stemY + 11);
         ctx.lineTo(endX, endY);
         ctx.stroke();
       }
@@ -184,44 +184,47 @@ export class HeroChristmasTree {
 
   _buildSnowyFoliage() {
     const frondTex = this._createPineFrondTexture();
-    // 交叉双片枝桠，确保 360° 任意角度都有饱满松枝体积感
-    const p1 = new THREE.PlaneGeometry(0.64, 0.64);
-    p1.translate(0, 0.24, 0);
-    p1.rotateX(0.55);
+    // 交叉 V 形双面枝桠：根部在 (0,0,0)，枝梢向 +Z 外侧与 -Y 下方自然低垂展开
+    const p1 = new THREE.PlaneGeometry(0.64, 0.66);
+    p1.translate(0, -0.31, 0);
+    p1.rotateY(0.52);
+    p1.rotateX(-0.84);
 
-    const p2 = new THREE.PlaneGeometry(0.64, 0.64);
-    p2.translate(0, 0.24, 0);
-    p2.rotateY(Math.PI / 2);
-    p2.rotateX(0.55);
+    const p2 = new THREE.PlaneGeometry(0.64, 0.66);
+    p2.translate(0, -0.31, 0);
+    p2.rotateY(-0.52);
+    p2.rotateX(-0.84);
 
     // 合并两个面片为一个 BufferGeometry
     const mergedGeo = this._mergeTwoGeometries(p1, p2);
     const frondMat = new THREE.MeshStandardMaterial({
       map: frondTex,
-      alphaTest: 0.32,
+      alphaTest: 0.34,
       side: THREE.DoubleSide,
-      roughness: 0.78,
-      metalness: 0.06,
-      emissive: new THREE.Color(0x1b2b1d),
-      emissiveIntensity: 0.42,
+      roughness: 0.88,
+      metalness: 0.02,
+      emissive: new THREE.Color(0x061209),
+      emissiveIntensity: 0.08,
     });
 
     this.foliageMesh = new THREE.InstancedMesh(mergedGeo, frondMat, this.foliageCount);
     this.foliageMesh.frustumCulled = false;
+    this._dummy.rotation.order = 'YXZ';
 
     for (let i = 0; i < this.foliageCount; i += 1) {
       const t = Math.pow(i / this.foliageCount, 0.85);
-      const y = 0.36 + t * (this.height - 0.52);
+      const y = 0.52 + t * (this.height - 0.56);
       const tierWave = 0.88 + 0.16 * Math.sin(t * Math.PI * 12.0);
       const coneR = this.baseRadius * (1.0 - t * 0.94) * tierWave;
-      const radial = 0.25 + 0.78 * Math.pow(Math.random(), 0.45);
+      const radial = 0.24 + 0.72 * Math.pow(Math.random(), 0.48);
       const r = coneR * radial;
-      const angle = i * 2.39996 + (Math.random() - 0.5) * 0.35; // 黄金角螺旋排布，绝无接缝
+      const angle = i * 2.39996 + (Math.random() - 0.5) * 0.35; // 黄金角螺旋排布
 
       const pos = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
-      const scale = (0.55 + (1 - t) * 0.85) * (0.85 + Math.random() * 0.3);
-      const rotY = -angle + Math.PI / 2 + (Math.random() - 0.5) * 0.4;
-      const rotX = 0.28 + (1 - t) * 0.25;
+      const scale = (0.52 + (1 - t) * 0.85) * (0.85 + Math.random() * 0.28);
+      // local +Z 朝向树心外侧放射方向，枝梢自然向外、向下垂落
+      const rotY = Math.atan2(pos.x, pos.z) + (Math.random() - 0.5) * 0.28;
+      const rotX = (Math.random() - 0.5) * 0.16;
 
       this._foliageTransforms.push({ pos, scale, rotY, rotX });
 
@@ -366,31 +369,31 @@ export class HeroChristmasTree {
         const pick = Math.random();
         if (pick < 0.38) {
           color.copy(cWarmWhite);
-          hdr = 1.95;
+          hdr = 1.15;
         } else if (pick < 0.78) {
           color.copy(cGoldAmber);
-          hdr = 1.75;
+          hdr = 1.05;
         } else if (pick < 0.9) {
           color.copy(cHoneyOrange);
-          hdr = 1.55;
+          hdr = 0.95;
         } else {
           color.copy(cRubyGlow);
-          hdr = 1.7;
+          hdr = 1.05;
         }
-        size = 18.0 + Math.random() * 20.0;
+        size = 7.5 + Math.random() * 8.5;
       } else {
         // 围绕圣诞树的悬浮金色星尘与互动光粒
         const t = Math.random();
         y = 0.18 + t * (this.height + 0.45);
         const coneR = this.baseRadius * (1.0 - Math.min(0.92, t * 0.88));
-        const r = coneR * (0.85 + Math.random() * 0.52);
+        const r = coneR * (0.95 + Math.random() * 0.56);
         const angle = Math.random() * Math.PI * 2;
         x = Math.cos(angle) * r;
         z = Math.sin(angle) * r;
 
-        color.copy(cGoldAmber).lerp(cWarmWhite, Math.random() * 0.65);
-        size = 11.0 + Math.random() * 14.0;
-        hdr = 1.15 + Math.random() * 0.55;
+        color.copy(cGoldAmber).lerp(cWarmWhite, Math.random() * 0.45);
+        size = 5.0 + Math.random() * 6.5;
+        hdr = 0.65 + Math.random() * 0.35;
       }
 
       treePositions[i3] = x;
@@ -506,13 +509,13 @@ export class HeroChristmasTree {
           vec4 mvPos = modelViewMatrix * vec4(basePos, 1.0);
           gl_Position = projectionMatrix * mvPos;
 
-          float twinkle = 0.68 + 0.32 * sin(uTime * 3.1 + aPhase * 4.0);
-          float scaleGain = 1.0 + hoverBoost * 0.8 + burstBoost * 0.95 + ease * 0.35;
-          gl_PointSize = aSize * twinkle * scaleGain * uPixelRatio * (1.25 / max(1.6, -mvPos.z));
+          float twinkle = 0.62 + 0.38 * sin(uTime * 3.1 + aPhase * 4.0);
+          float scaleGain = 1.0 + hoverBoost * 0.9 + burstBoost * 1.05 + ease * 0.4;
+          gl_PointSize = aSize * twinkle * scaleGain * uPixelRatio * (1.0 / max(1.8, -mvPos.z));
 
-          vColor = mix(aColor, vec3(1.0, 0.94, 0.72), clamp(hoverBoost * 0.7 + burstBoost * 0.85, 0.0, 1.0));
-          vBoost = aHdr + hoverBoost * 0.9 + burstBoost * 1.2;
-          vAlpha = mix(0.75, 1.0, twinkle);
+          vColor = mix(aColor, vec3(1.0, 0.9, 0.62), clamp(hoverBoost * 0.7 + burstBoost * 0.85, 0.0, 1.0));
+          vBoost = aHdr + hoverBoost * 0.85 + burstBoost * 1.1;
+          vAlpha = mix(0.42, 0.82, twinkle);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -805,6 +808,38 @@ export class HeroChristmasTree {
       isFull: placedCount >= this.anchorSlots.length,
       newlyAdded: true,
     };
+  }
+
+  /**
+   * 当玩家直接点击底部挂件按钮时，自动挑取面向当前镜头最近的一个空挂点直接挂上
+   */
+  attachOrnamentAuto(type, camera) {
+    const openSlots = this.anchorSlots.filter((s) => !s.occupied);
+    if (openSlots.length === 0) {
+      this.triggerBurst();
+      return {
+        placed: this.anchorSlots.length,
+        total: this.anchorSlots.length,
+        isFull: true,
+        newlyAdded: false,
+      };
+    }
+
+    const camPos = camera ? camera.position : new THREE.Vector3(0, 2.5, 8);
+    let chosen = openSlots[0];
+    let bestScore = Infinity;
+    const tmpWorld = new THREE.Vector3();
+    openSlots.forEach((slot) => {
+      slot.node.getWorldPosition(tmpWorld);
+      const dist = tmpWorld.distanceTo(camPos);
+      if (dist < bestScore) {
+        bestScore = dist;
+        chosen = slot;
+      }
+    });
+
+    chosen.node.getWorldPosition(tmpWorld);
+    return this.attachOrnament(type, tmpWorld);
   }
 
   update(dt, elapsed, camera) {

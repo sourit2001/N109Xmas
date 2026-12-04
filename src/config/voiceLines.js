@@ -179,6 +179,30 @@ export const VOICE_LINES = {
       durationFallback: 4600,
     },
   ],
+
+  // 6. 西侧枪械展示墙互动 (GUN_WALL)
+  GUN_WALL: [
+    {
+      id: 'gun_wall_01',
+      speaker: '秦彻',
+      text: '“把这面墙当成圣诞橱窗？眼光倒是挑剔——那把定制手枪上的红丝带，算是今晚特许你系的。”',
+      audioPath: '/audio/voice/sylus_gun_wall.mp3', // [替换为实际语音文件]
+      affectionDelta: 5,
+      durationFallback: 5000,
+    },
+  ],
+
+  // 7. 北侧真火壁炉互动 (FIREPLACE)
+  FIREPLACE: [
+    {
+      id: 'fireplace_01',
+      speaker: '秦彻',
+      text: '“火势再旺一点，这暖橘色的光映在你眼睛里，比酒杯里的威士忌还让人上头。”',
+      audioPath: '/audio/voice/sylus_fireplace.mp3', // [替换为实际语音文件]
+      affectionDelta: 4,
+      durationFallback: 4800,
+    },
+  ],
 };
 
 // 拍立得纪念照随机圣诞寄语

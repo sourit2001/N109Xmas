@@ -369,36 +369,99 @@ export class AudioManager {
 
   _startSynthJazzLoop() {
     if (!this.ctx || !this.bgmGain || this.synthJazzTimer) return;
-    // 慵懒的圣诞暗夜爵士和弦进行 (Dm9 -> G13 -> Cmaj9 -> A7b9)
-    const chords = [
-      [146.83, 220.0, 261.63, 329.63],
-      [196.0, 246.94, 329.63, 392.0],
-      [130.81, 196.0, 246.94, 293.66],
-      [110.0, 185.0, 233.08, 277.18],
-    ];
 
-    const playChord = () => {
-      if (!this.ctx || !this.bgmGain || this.bgmMuted) return;
-      const now = this.ctx.currentTime;
-      const freqs = chords[this.synthChordIdx % chords.length];
-      this.synthChordIdx += 1;
-
-      freqs.forEach((f, idx) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = idx === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(f, now + idx * 0.08);
-        gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
-        gain.gain.linearRampToValueAtTime(0.055, now + idx * 0.08 + 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
-        osc.connect(gain);
-        gain.connect(this.bgmGain);
-        osc.start(now + idx * 0.08);
-        osc.stop(now + 2.9);
-      });
+    // 真实圣诞旋律八音盒/钢片琴连奏：
+    // 1. We Wish You a Merry Christmas
+    // 2. Silent Night (平安夜)
+    // 3. Jingle Bells
+    const N = {
+      C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, Bb4: 466.16, B4: 493.88,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0,
+      G3: 196.0, A3: 220.0, B3: 246.94, C3: 130.81, F3: 174.61, D3: 146.83, E3: 164.81,
     };
 
-    playChord();
-    this.synthJazzTimer = setInterval(playChord, 2800);
+    // [音符频率, 拍数(每拍=380ms), 低音伴奏频率(可选)]
+    const carolMedley = [
+      // --- We Wish You a Merry Christmas ---
+      [N.D4, 1, N.G3], [N.G4, 1, null], [N.G4, 0.5, null], [N.A4, 0.5, null], [N.G4, 0.5, null], [N.F4 * 1.05946, 0.5, null],
+      [N.E4, 1, N.C3], [N.E4, 1, null], [N.E4, 1, null],
+      [N.A4, 1, N.D3], [N.A4, 0.5, null], [N.B4, 0.5, null], [N.A4, 0.5, null], [N.G4, 0.5, null],
+      [N.F4 * 1.05946, 1, N.D3], [N.D4, 1, null], [N.D4, 1, null],
+      [N.B4, 1, N.G3], [N.B4, 0.5, null], [N.C5, 0.5, null], [N.B4, 0.5, null], [N.A4, 0.5, null],
+      [N.G4, 1, N.E3], [N.E4, 1, null], [N.D4, 0.5, null], [N.D4, 0.5, null],
+      [N.E4, 1, N.C3], [N.A4, 1, N.D3], [N.F4 * 1.05946, 1, null],
+      [N.G4, 2.5, N.G3],
+
+      // --- Silent Night (平安夜) ---
+      [N.G4, 1.5, N.C3], [N.A4, 0.5, null], [N.G4, 1, null], [N.E4, 3, N.C3],
+      [N.G4, 1.5, N.C3], [N.A4, 0.5, null], [N.G4, 1, null], [N.E4, 3, N.C3],
+      [N.D5, 2, N.G3], [N.D5, 1, null], [N.B4, 3, N.G3],
+      [N.C5, 2, N.C3], [N.C5, 1, null], [N.G4, 3, N.C3],
+      [N.A4, 2, N.F3], [N.A4, 1, null], [N.C5, 1.5, N.F3], [N.B4, 0.5, null], [N.A4, 1, null],
+      [N.G4, 1.5, N.C3], [N.A4, 0.5, null], [N.G4, 1, null], [N.E4, 3, N.C3],
+
+      // --- Jingle Bells ---
+      [N.E4, 1, N.C3], [N.E4, 1, null], [N.E4, 2, null],
+      [N.E4, 1, N.C3], [N.E4, 1, null], [N.E4, 2, null],
+      [N.E4, 1, N.G3], [N.G4, 1, null], [N.C4, 1.5, N.C3], [N.D4, 0.5, null], [N.E4, 3, null],
+      [N.F4, 1, N.F3], [N.F4, 1, null], [N.F4, 1.5, null], [N.F4, 0.5, null],
+      [N.F4, 1, N.C3], [N.E4, 1, null], [N.E4, 1, null], [N.E4, 0.5, null], [N.E4, 0.5, null],
+      [N.E4, 1, N.G3], [N.D4, 1, null], [N.D4, 1, null], [N.E4, 1, null], [N.D4, 2, N.G3], [N.G4, 2, null],
+    ];
+
+    // 柔和暖色调低通滤波器 + 轻微回声
+    const warmFilter = this.ctx.createBiquadFilter();
+    warmFilter.type = 'lowpass';
+    warmFilter.frequency.value = 2400;
+    warmFilter.connect(this.bgmGain);
+
+    const playCelestaNote = (freq, durationSec, vol = 0.085, isBass = false) => {
+      if (!this.ctx || this.bgmMuted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const overtone = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const gOver = this.ctx.createGain();
+
+      osc.type = isBass ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(freq * 2, now);
+      gOver.gain.value = isBass ? 0.12 : 0.24;
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      osc.connect(g);
+      overtone.connect(gOver);
+      gOver.connect(g);
+      g.connect(warmFilter);
+
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + durationSec + 0.05);
+      overtone.stop(now + durationSec + 0.05);
+    };
+
+    const stepNext = () => {
+      if (!this.ctx || !this.bgmGain) return;
+      const [freq, beats, bassFreq] = carolMedley[this.synthChordIdx % carolMedley.length];
+      this.synthChordIdx += 1;
+
+      const beatMs = 370;
+      const durSec = Math.max(0.45, (beats * beatMs) / 1000 * 1.45);
+      if (!this.bgmMuted) {
+        playCelestaNote(freq, durSec, 0.095, false);
+        if (bassFreq) {
+          playCelestaNote(bassFreq, durSec * 1.6, 0.055, true);
+        }
+      }
+
+      this.synthJazzTimer = setTimeout(stepNext, beats * beatMs);
+    };
+
+    stepNext();
   }
 }

@@ -25,10 +25,10 @@
         <span class="eyebrow">N109 ZONE · 360° GOTHIC CHRISTMAS</span>
         <h1>暗夜圣诞 · 360° 客厅</h1>
         <p>
-          360° 自由拖动环顾哥特奢华客厅，在漫天金雪中拨动圣诞树星尘、挂上专属饰品，轻触梅菲斯特与礼盒聆听秦彻语音互动，放一场冬夜烟花并定格你的专属拍立得。
+          拖动视角 360° 自由环顾四面不同的哥特客厅（壁炉画墙、枪械展示墙、黑胶沙发与落地雪窗）。点选左下角挂饰直接挂上圣诞树，轻触梅菲斯特、礼盒与壁炉聆听秦彻圣诞语音。
         </p>
         <button id="btn-enter" class="btn-gold">推门进入客厅</button>
-        <span class="intro-note">点击后将自动解锁圣诞爵士与壁炉白噪音</span>
+        <span class="intro-note">点击后将自动播放圣诞旋律八音盒与壁炉白噪音</span>
       </div>
     </div>
 
@@ -53,9 +53,9 @@
         </div>
 
         <div class="audio-controls">
-          <button id="btn-bgm-mute" class="pill-btn active" title="背景圣诞爵士开关">
+          <button id="btn-bgm-mute" class="pill-btn active" title="圣诞背景音乐开关">
             <span class="dot"></span>
-            <span class="label">BGM</span>
+            <span class="label">圣诞乐曲</span>
           </button>
           <button id="btn-ambient-mute" class="pill-btn active" title="壁炉柴火白噪音开关">
             <span class="dot"></span>
@@ -63,6 +63,8 @@
           </button>
         </div>
       </header>
+
+      <div class="orbit-hint">拖动空白处可 360° 环顾客厅四面 · 滚轮缩放特写</div>
 
       <!-- 底部角色对话气泡框 -->
       <section id="dialogue-bubble" class="dialogue-bubble glass-panel hidden" aria-live="polite">
@@ -78,34 +80,38 @@
 
       <!-- 底部功能操作栏 -->
       <footer class="bottom-dock">
-        <!-- 装扮托盘 -->
+        <!-- 直观挂饰托盘：点一下直接飞挂上圣诞树 -->
         <div class="ornament-tray glass-panel">
           <div class="tray-title">
-            <span>粒子树挂件 · 悬停可拨动星尘</span>
-            <em id="slot-counter">0 / 15</em>
+            <span>点选挂饰 → 直接挂上圣诞树</span>
+            <em id="slot-counter">已挂 0 / 15</em>
           </div>
-          <div class="tray-items" role="radiogroup" aria-label="选择圣诞树挂件款式">
+          <div class="tray-items" role="group" aria-label="选择并直接挂上圣诞树饰品">
             <button class="ornament-chip selected" data-ornament="ruby_orb">
               <span class="swatch swatch-ruby"></span>
-              <span>红宝石球</span>
+              <span>+ 红宝石球</span>
             </button>
             <button class="ornament-chip" data-ornament="gold_gear">
               <span class="swatch swatch-gold"></span>
-              <span>暗金齿轮</span>
+              <span>+ 暗金齿轮</span>
             </button>
             <button class="ornament-chip" data-ornament="mini_gift">
               <span class="swatch swatch-gift"></span>
-              <span>迷你礼盒</span>
+              <span>+ 迷你礼盒</span>
             </button>
             <button class="ornament-chip" data-ornament="crow_charm">
               <span class="swatch swatch-crow"></span>
-              <span>乌鸦挂坠</span>
+              <span>+ 乌鸦挂坠</span>
             </button>
           </div>
         </div>
 
-        <!-- 粒子散开 + 烟花 + 氛围切换 + 拍立得拍照 -->
+        <!-- 360环视 + 星河散开 + 烟花 + 氛围 + 拍立得 -->
         <div class="action-group glass-panel">
+          <button id="btn-autorotate" class="action-btn" title="开启 / 暂停 360° 自动环顾客厅">
+            <span class="action-icon">🔄</span>
+            <span id="autorotate-label">360° 环视</span>
+          </button>
           <button id="btn-scatter-toggle" class="action-btn" title="粒子树星河散开 / 汇聚切换">
             <span id="scatter-icon" class="action-icon">✨</span>
             <span id="scatter-label">星河散开</span>
