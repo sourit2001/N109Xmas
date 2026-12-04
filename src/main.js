@@ -5,15 +5,12 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-// 后续如需将圣诞树、沙发或梅菲斯特替换为自定义 Blender .glb 模型，取消下方注释：
-// import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { AudioManager } from './audio/AudioManager.js';
 import { CHRISTMAS_GIFTS, POLAROID_QUOTES, VOICE_LINES } from './config/voiceLines.js';
 import { HeroChristmasTree } from './scene/HeroChristmasTree.js';
 import { FireworkSystem } from './scene/FireworkSystem.js';
 import { GothicLivingRoom } from './scene/GothicLivingRoom.js';
-import { GiftShowcase3D } from './scene/GiftShowcase3D.js';
 
 /* ============================================================================
  * 1. 全局状态与 DOM 引用
@@ -38,6 +35,12 @@ const hoverTooltip = document.getElementById('hover-tooltip');
 const affectionValueEl = document.getElementById('affection-value');
 const affectionFillEl = document.getElementById('affection-fill');
 const affectionDeltaEl = document.getElementById('affection-delta');
+
+const controlDock = document.getElementById('control-dock');
+const btnTogglePanel = document.getElementById('btn-toggle-panel');
+const btnLightCeremony = document.getElementById('btn-light-ceremony');
+const btnVinylPlayer = document.getElementById('btn-vinyl-player');
+
 const btnBgmMute = document.getElementById('btn-bgm-mute');
 const btnAmbientMute = document.getElementById('btn-ambient-mute');
 const dialogueBubble = document.getElementById('dialogue-bubble');
@@ -55,21 +58,30 @@ const btnOpenGift = document.getElementById('btn-open-gift');
 const btnMoodToggle = document.getElementById('btn-mood-toggle');
 const moodLabelEl = document.getElementById('mood-label');
 const btnCamera = document.getElementById('btn-camera');
+
 const polaroidModal = document.getElementById('polaroid-modal');
 const polaroidPreviewImg = document.getElementById('polaroid-preview-img');
 const btnPolaroidClose = document.getElementById('btn-polaroid-close');
 const btnPolaroidDownload = document.getElementById('btn-polaroid-download');
+
 const giftModal = document.getElementById('gift-modal');
 const giftModalTag = document.getElementById('gift-modal-tag');
 const giftModalTitle = document.getElementById('gift-modal-title');
-const gift3dCanvas = document.getElementById('gift-3d-canvas');
+const gift2dCanvas = document.getElementById('gift-2d-canvas');
 const giftModalDesc = document.getElementById('gift-modal-desc');
 const giftModalQuote = document.getElementById('gift-modal-quote');
 const btnGiftNext = document.getElementById('btn-gift-next');
 const btnGiftClose = document.getElementById('btn-gift-close');
 const btnGiftCloseX = document.getElementById('btn-gift-close-x');
 
-const giftShowcase = new GiftShowcase3D(gift3dCanvas);
+const vinylModal = document.getElementById('vinyl-modal');
+const btnVinylClose = document.getElementById('btn-vinyl-close');
+const vinylDisc = document.getElementById('vinyl-disc');
+const vinylTrackName = document.getElementById('vinyl-track-name');
+const bgmFileInput = document.getElementById('bgm-file-input');
+const btnVinylUpload = document.getElementById('btn-vinyl-upload');
+const btnVinylPlayToggle = document.getElementById('btn-vinyl-play-toggle');
+const btnVinylRestore = document.getElementById('btn-vinyl-restore');
 
 /* ============================================================================
  * 2. Three.js 场景、RoomEnvironment PBR 反射与 UnrealBloomPass 后期
@@ -90,7 +102,7 @@ camera.position.copy(DEFAULT_CAM_POS);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
-  preserveDrawingBuffer: true, // 支持 360° 任意角度拍立得截图
+  preserveDrawingBuffer: true,
   powerPreference: 'high-performance',
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -99,12 +111,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 container.appendChild(renderer.domElement);
 
-// IBL 环境反射贴图
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.78;
 
-// 真 360° OrbitControls：适配 34m × 34m 大厅尺度，无死角环绕
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
@@ -117,19 +127,18 @@ controls.maxAzimuthAngle = Infinity;
 controls.minPolarAngle = 0.25;
 controls.maxPolarAngle = Math.PI * 0.482;
 controls.minDistance = 4.8;
-controls.maxDistance = 15.6; // 始终位于 34m 大厅内侧 (halfSize = 17.0)
+controls.maxDistance = 15.6;
 controls.autoRotate = false;
 controls.autoRotateSpeed = 1.15;
 controls.update();
 
-// 后期泛光：校准 threshold=0.88，让 18,000 颗电子微尘光韵粒子散发通透璀璨光环
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.54, // strength
-  0.46, // radius
-  0.88, // threshold
+  0.54,
+  0.46,
+  0.88,
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -178,7 +187,6 @@ function createSoftBokehTexture() {
 
 const softBokehTex = createSoftBokehTexture();
 
-// 点击星尘爆发
 const sparkleBursts = [];
 function spawnSparkleBurst(worldPos, colorHex = 0xffcf7a, count = 42) {
   const posArr = new Float32Array(count * 3);
@@ -233,37 +241,12 @@ registerInteractive(
   '丝绒圣诞礼物堆 · 点击拆开惊喜',
 );
 
-// 拆礼盒后浮现旋转的鸽血红宝石胸针
-const giftBroochGroup = new THREE.Group();
-giftBroochGroup.position.set(0, 1.25, 2.75);
-giftBroochGroup.visible = false;
-{
-  const goldRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.25, 0.035, 12, 32),
-    new THREE.MeshStandardMaterial({ color: 0xf4cb74, metalness: 0.94, roughness: 0.16 }),
-  );
-  const rubyGem = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.18, 0),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xd11334,
-      emissive: 0xa80b24,
-      emissiveIntensity: 1.6,
-      roughness: 0.1,
-      clearcoat: 1.0,
-    }),
-  );
-  rubyGem.scale.set(0.85, 1.3, 0.6);
-  giftBroochGroup.add(goldRing, rubyGem);
-  scene.add(giftBroochGroup);
-}
-
-// 高精写实梅菲斯特（停栖于雕花黄铜球形落地灯架上，灯杆稳固垂直绝不歪斜晃动）
 let mephistoBillboard = null;
 let mephistoLampLight = null;
 const mephistoBasePos = new THREE.Vector3(3.65, 1.72, 2.25);
 let mephistoPulseTime = 0;
 
-function createChromaKeyedTexture(image) {
+function createChromaKeyedCanvas(image) {
   const c = document.createElement('canvas');
   c.width = image.width;
   c.height = image.height;
@@ -290,6 +273,11 @@ function createChromaKeyedTexture(image) {
   }
 
   ctx.putImageData(imgData, 0, 0);
+  return c;
+}
+
+function createChromaKeyedTexture(image) {
+  const c = createChromaKeyedCanvas(image);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -297,11 +285,6 @@ function createChromaKeyedTexture(image) {
 }
 
 function buildMephistoPerch() {
-  /*
-   * 【替换为自定义 .glb / 透明 PNG 梅菲斯特位置】
-   * 1. 若放入自定义透明 PNG：public/textures/mephisto_raven.png 会自动覆盖默认立绘
-   * 2. 若改用 Blender 3D 模型：取消顶部 GLTFLoader 注释并加载 '/models/mephisto_raven.glb'
-   */
   const mat = new THREE.MeshBasicMaterial({
     transparent: true,
     alphaTest: 0.08,
@@ -343,11 +326,91 @@ buildMephistoPerch();
 const fireworkSystem = new FireworkSystem(scene, softBokehTex);
 
 /* ============================================================================
- * 5. 对话字幕、好感度与镜头交互
+ * 5. 高奢 2D 礼物图鉴渲染（暗夜丝绒聚光背景 + 无绿边精致珠宝）
+ * ============================================================================ */
+const giftImageCache = new Map();
+
+function drawGiftBackdrop(ctx, w, h) {
+  // 深黑曜石丝绒径向聚光灯背景
+  const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.44, 24, w * 0.5, h * 0.5, w * 0.62);
+  bgGrad.addColorStop(0, '#3a121f');
+  bgGrad.addColorStop(0.45, '#190d14');
+  bgGrad.addColorStop(1, '#09070b');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 柔和暖金顶光光晕
+  const spotGrad = ctx.createRadialGradient(w * 0.5, h * 0.32, 10, w * 0.5, h * 0.42, w * 0.38);
+  spotGrad.addColorStop(0, 'rgba(248, 212, 140, 0.22)');
+  spotGrad.addColorStop(0.6, 'rgba(216, 175, 108, 0.06)');
+  spotGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = spotGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 细微金色星尘光斑
+  for (let i = 0; i < 24; i += 1) {
+    const px = ((i * 197 + 61) % 100) * 0.01 * w;
+    const py = ((i * 131 + 37) % 100) * 0.01 * h;
+    const r = 1.2 + (i % 4) * 0.9;
+    ctx.beginPath();
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 224, 158, 0.32)' : 'rgba(217, 50, 75, 0.2)';
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 古金双层极细画框
+  ctx.strokeStyle = 'rgba(216, 175, 108, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(18, 18, w - 36, h - 36);
+  ctx.strokeStyle = 'rgba(216, 175, 108, 0.18)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(26, 26, w - 52, h - 52);
+}
+
+function renderLuxury2DGiftCard(canvas, imageUrl) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  drawGiftBackdrop(ctx, w, h);
+
+  const paintKeyed = (keyedCanvas) => {
+    drawGiftBackdrop(ctx, w, h);
+    const maxW = w * 0.68;
+    const maxH = h * 0.78;
+    const scale = Math.min(maxW / keyedCanvas.width, maxH / keyedCanvas.height);
+    const dw = keyedCanvas.width * scale;
+    const dh = keyedCanvas.height * scale;
+    const dx = (w - dw) * 0.5;
+    const dy = (h - dh) * 0.5;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 14;
+    ctx.drawImage(keyedCanvas, dx, dy, dw, dh);
+    ctx.restore();
+  };
+
+  if (giftImageCache.has(imageUrl)) {
+    paintKeyed(giftImageCache.get(imageUrl));
+    return;
+  }
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const keyed = createChromaKeyedCanvas(img);
+    giftImageCache.set(imageUrl, keyed);
+    paintKeyed(keyed);
+  };
+  img.src = imageUrl;
+}
+
+/* ============================================================================
+ * 6. 对话字幕、好感度与点亮仪式触发
  * ============================================================================ */
 let typewriterTimer = null;
 let cameraFocusAnim = null;
-let giftOpened = false;
 
 controls.addEventListener('start', () => {
   cameraFocusAnim = null;
@@ -406,24 +469,41 @@ function triggerDialogue(categoryKey, forcedIndex = null) {
   });
 }
 
-function focusCameraTemporarily(targetPos, targetLookAt, holdMs = 2800) {
-  cameraFocusAnim = {
-    goalPos: targetPos.clone(),
-    goalTarget: targetLookAt.clone(),
-    until: performance.now() + holdMs,
-    returning: false,
-  };
+function runTreeLightingCeremony(dialogueKey = 'LIGHTING_CEREMONY') {
+  audioManager.playSfx('lighting');
+  triggerDialogue(dialogueKey);
+  heroTree.startLightingCeremony((topperWorld) => {
+    spawnSparkleBurst(topperWorld, 0xffe49e, 72);
+    fireworkSystem.launchBurst(new THREE.Vector3(-3.8, 8.4, -2.5));
+    fireworkSystem.launchBurst(new THREE.Vector3(3.8, 8.8, -2.5));
+  });
 }
 
 function handleOrnamentAttachResult(res) {
   state.placedOrnamentsCount = res.placed;
-  slotCounterEl.textContent = `已挂 ${res.placed} / ${res.total}`;
+  slotCounterEl.textContent = `${res.placed} / ${res.total}`;
   audioManager.playSfx('chime');
   triggerDialogue(res.isFull ? 'CHRISTMAS_TREE_FULL' : 'CHRISTMAS_TREE');
 }
 
+function syncBgmUiState() {
+  const isPlaying = !audioManager.bgmMuted;
+  btnBgmMute.classList.toggle('active', isPlaying);
+  vinylDisc.classList.toggle('spinning', isPlaying);
+  btnVinylPlayToggle.textContent = isPlaying ? '⏸ 暂停乐曲' : '▶ 继续播放';
+  vinylTrackName.textContent = audioManager.customBgmTrackName;
+}
+
+function openVinylModal(withDialogue = false) {
+  syncBgmUiState();
+  vinylModal.classList.remove('hidden');
+  if (withDialogue) {
+    triggerDialogue('EAST_LOUNGE');
+  }
+}
+
 /* ============================================================================
- * 6. Raycaster 悬停与点击交互
+ * 7. Raycaster 悬停与点击交互
  * ============================================================================ */
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -478,7 +558,7 @@ function openGiftModal(index) {
   giftModalDesc.textContent = gift.description;
   giftModalQuote.textContent = gift.quote;
   giftModal.classList.remove('hidden');
-  giftShowcase.showGift(gift.id);
+  renderLuxury2DGiftCard(gift2dCanvas, gift.image);
   triggerDialogue('GIFT_BOX', gift.voiceIndex);
 }
 
@@ -502,8 +582,6 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     spawnSparkleBurst(new THREE.Vector3(mephistoBasePos.x, 2.85, mephistoBasePos.z), 0xe62042, 36);
     triggerDialogue('MEPHISTO_RAVEN');
   } else if (id === 'GIFT_BOX') {
-    giftOpened = true;
-    giftBroochGroup.visible = true;
     audioManager.playSfx('chime');
     spawnSparkleBurst(new THREE.Vector3(0, 0.9, 2.5), 0xffd782, 46);
     openGiftModal(currentGiftIdx);
@@ -518,23 +596,77 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     audioManager.playSfx('chime');
     triggerDialogue('GUN_WALL');
   } else if (id === 'EAST_LOUNGE') {
+    // 点击东侧黑胶唱片墙直接打开黑胶点歌机，允许用户放入自己的 BGM
     audioManager.playSfx('chime');
-    triggerDialogue('EAST_LOUNGE');
+    openVinylModal(true);
   }
 });
 
 /* ============================================================================
- * 7. UI 按钮绑定
+ * 8. UI 按钮与黑胶点歌机绑定
  * ============================================================================ */
 btnEnter.addEventListener('click', async () => {
   await audioManager.unlock();
   introOverlay.classList.add('hidden');
-  triggerDialogue('WELCOME');
+  syncBgmUiState();
+  // 推门进入客厅即刻开启自下而上星光点亮仪式
+  runTreeLightingCeremony('LIGHTING_CEREMONY');
+});
+
+btnTogglePanel.addEventListener('click', () => {
+  const collapsed = controlDock.classList.toggle('collapsed');
+  btnTogglePanel.textContent = collapsed ? '🎛 菜单' : '收起';
+});
+
+btnLightCeremony.addEventListener('click', async () => {
+  await audioManager.unlock();
+  runTreeLightingCeremony('LIGHTING_CEREMONY');
+});
+
+btnVinylPlayer.addEventListener('click', async () => {
+  await audioManager.unlock();
+  openVinylModal(false);
+});
+
+btnVinylClose.addEventListener('click', () => {
+  vinylModal.classList.add('hidden');
+});
+
+btnVinylUpload.addEventListener('click', () => {
+  bgmFileInput.click();
+});
+
+bgmFileInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    await audioManager.loadCustomBgm(file);
+    syncBgmUiState();
+    audioManager.playSfx('chime');
+    triggerDialogue('CUSTOM_BGM');
+  } catch {
+    // ignore decode errors
+  } finally {
+    bgmFileInput.value = '';
+  }
+});
+
+btnVinylPlayToggle.addEventListener('click', async () => {
+  await audioManager.unlock();
+  audioManager.toggleBgmMute();
+  syncBgmUiState();
+});
+
+btnVinylRestore.addEventListener('click', async () => {
+  await audioManager.unlock();
+  audioManager.restoreDefaultBgm();
+  syncBgmUiState();
+  audioManager.playSfx('chime');
 });
 
 btnBgmMute.addEventListener('click', () => {
-  const muted = audioManager.toggleBgmMute();
-  btnBgmMute.classList.toggle('active', !muted);
+  audioManager.toggleBgmMute();
+  syncBgmUiState();
 });
 
 btnAmbientMute.addEventListener('click', () => {
@@ -554,8 +686,8 @@ document.querySelectorAll('.ornament-chip').forEach((btn) => {
 btnAutoRotate.addEventListener('click', () => {
   state.autoRotate = !state.autoRotate;
   controls.autoRotate = state.autoRotate;
-  btnAutoRotate.classList.toggle('action-btn-gold', state.autoRotate);
-  autorotateLabelEl.textContent = state.autoRotate ? '暂停环视' : '360° 环视';
+  btnAutoRotate.classList.toggle('dock-btn-gold', state.autoRotate);
+  autorotateLabelEl.textContent = state.autoRotate ? '暂停环视' : '360°环视';
 });
 
 btnScatterToggle.addEventListener('click', () => {
@@ -563,7 +695,7 @@ btnScatterToggle.addEventListener('click', () => {
   audioManager.playSfx('chime');
   if (scatterIconEl) scatterIconEl.textContent = scattered ? '🎄' : '✨';
   scatterLabelEl.textContent = scattered ? '汇聚成树' : '星河散开';
-  btnScatterToggle.classList.toggle('action-btn-gold', scattered);
+  btnScatterToggle.classList.toggle('dock-btn-gold', scattered);
   triggerDialogue(scattered ? 'TREE_SCATTER' : 'TREE_ASSEMBLE');
 });
 
@@ -575,8 +707,6 @@ btnFirework.addEventListener('click', () => {
 });
 
 btnOpenGift.addEventListener('click', () => {
-  giftOpened = true;
-  giftBroochGroup.visible = true;
   audioManager.playSfx('chime');
   spawnSparkleBurst(new THREE.Vector3(0, 0.9, 2.5), 0xffd782, 46);
   openGiftModal(currentGiftIdx);
@@ -587,18 +717,14 @@ btnMoodToggle.addEventListener('click', () => {
   state.mood = state.mood === 'warm' ? 'midnight' : 'warm';
   livingRoom.setMood(state.mood);
   if (state.mood === 'warm') {
-    moodLabelEl.textContent = '暖金辉光';
+    moodLabelEl.textContent = '暖金';
     ambientLight.color.setHex(0x2c2434);
     ambientLight.intensity = 0.65;
-    treeCoreLightLow.intensity = 4.8;
-    treeCoreLightHigh.intensity = 3.6;
     triggerDialogue('MOOD_WARM');
   } else {
-    moodLabelEl.textContent = '静谧星夜';
+    moodLabelEl.textContent = '星夜';
     ambientLight.color.setHex(0x13192b);
     ambientLight.intensity = 0.36;
-    treeCoreLightLow.intensity = 3.5;
-    treeCoreLightHigh.intensity = 2.6;
     triggerDialogue('MOOD_MIDNIGHT');
   }
 });
@@ -706,12 +832,11 @@ btnGiftNext.addEventListener('click', () => {
 [btnGiftClose, btnGiftCloseX].forEach((btn) => {
   btn.addEventListener('click', () => {
     giftModal.classList.add('hidden');
-    giftShowcase.stop();
   });
 });
 
 /* ============================================================================
- * 8. 主渲染循环与响应式缩放
+ * 9. 主渲染循环与响应式缩放
  * ============================================================================ */
 const clock = new THREE.Clock();
 
@@ -724,13 +849,14 @@ function animate() {
   heroTree.update(dt, elapsed, camera);
   fireworkSystem.update(dt, elapsed);
 
+  // 圣诞树灯光随自下而上点亮进度平滑照亮整个 34m 大厅
+  const litScale = 0.16 + 0.84 * heroTree.lightProgress;
   const warmPulse = 1 + Math.sin(elapsed * 2.6) * 0.08;
   const baseLow = state.mood === 'warm' ? 4.8 : 3.5;
   const baseHigh = state.mood === 'warm' ? 3.6 : 2.6;
-  treeCoreLightLow.intensity = baseLow * warmPulse;
-  treeCoreLightHigh.intensity = baseHigh * warmPulse;
+  treeCoreLightLow.intensity = baseLow * warmPulse * litScale;
+  treeCoreLightHigh.intensity = baseHigh * warmPulse * Math.max(0.1, heroTree.lightProgress);
 
-  // 严格使用 YXZ 纯水平朝向角，无论视角转到 360° 哪个方位，梅菲斯特与灯杆绝不会倒立或歪斜
   if (mephistoBillboard) {
     const dx = camera.position.x - mephistoBasePos.x;
     const dz = camera.position.z - mephistoBasePos.z;
@@ -744,11 +870,6 @@ function animate() {
     } else {
       mephistoLampLight.intensity = 3.6;
     }
-  }
-
-  if (giftBroochGroup.visible) {
-    giftBroochGroup.rotation.y += dt * 1.4;
-    giftBroochGroup.position.y = 1.25 + Math.sin(elapsed * 2.4) * 0.07;
   }
 
   for (let i = sparkleBursts.length - 1; i >= 0; i -= 1) {
@@ -800,5 +921,5 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
-  heroTree.shaderMaterial.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
+  bloomPass.setSize(w, h);
 });

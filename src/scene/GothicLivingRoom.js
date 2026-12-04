@@ -108,7 +108,7 @@ export class GothicLivingRoom {
     );
     eastWall.rotation.y = -Math.PI / 2;
     eastWall.position.set(S, H / 2, 0);
-    this.registerInteractive(eastWall, 'EAST_LOUNGE', '巴洛克沙发与黑胶墙 · 点击触发语音');
+    this.registerInteractive(eastWall, 'EAST_LOUNGE', '黑胶唱片与巴洛克沙发 · 点击自选 BGM');
     this.group.add(eastWall);
 
     // 4. 南墙 (z = +S)：三连落地哥特雪夜观景窗与酒红丝绒垂帘

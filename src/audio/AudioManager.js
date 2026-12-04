@@ -37,6 +37,11 @@ export class AudioManager {
 
     // 真实乌鸦录音解码缓冲（零延迟播放）
     this.crowBuffer = null;
+
+    // 用户自定义黑胶 BGM
+    this.customBgmUrl = null;
+    this.customBgmTrackName = '内置圣诞八音盒联奏';
+    this.isCustomBgm = false;
   }
 
   /**
@@ -152,6 +157,85 @@ export class AudioManager {
     this.bgmMuted = !this.bgmMuted;
     this._applyGainsSmooth(0.15);
     return this.bgmMuted;
+  }
+
+  /**
+   * 黑胶唱片机互动：载入用户本地音乐文件作为客厅 BGM（自动接入 15% 语音闪避与静音控制）
+   * @param {File} file
+   * @returns {Promise<string>} 曲目显示名
+   */
+  async loadCustomBgm(file) {
+    if (!this.isUnlocked) {
+      await this.unlock();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+
+    // 停止内置合成圣诞八音盒循环
+    if (this.synthJazzTimer) {
+      clearTimeout(this.synthJazzTimer);
+      this.synthJazzTimer = null;
+    }
+
+    // 停止旧的 BGM 音频元素并释放旧 ObjectURL
+    if (this.bgmEl) {
+      try {
+        this.bgmEl.pause();
+        this.bgmEl.src = '';
+      } catch {
+        // ignore
+      }
+      this.bgmEl = null;
+    }
+    if (this.customBgmUrl) {
+      URL.revokeObjectURL(this.customBgmUrl);
+      this.customBgmUrl = null;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    this.customBgmUrl = objectUrl;
+    const displayName = file.name.replace(/\.[^/.]+$/, '') || '自定义黑胶唱片';
+    this.customBgmTrackName = displayName;
+    this.isCustomBgm = true;
+    this.bgmMuted = false;
+
+    const audio = new Audio(objectUrl);
+    audio.loop = true;
+    audio.crossOrigin = 'anonymous';
+    if (this.ctx && this.bgmGain) {
+      const source = this.ctx.createMediaElementSource(audio);
+      source.connect(this.bgmGain);
+    }
+    this.bgmEl = audio;
+    this._applyGainsSmooth(0.2);
+    await audio.play();
+    return displayName;
+  }
+
+  /**
+   * 切回默认内置圣诞八音盒联奏
+   */
+  restoreDefaultBgm() {
+    if (this.bgmEl) {
+      try {
+        this.bgmEl.pause();
+        this.bgmEl.src = '';
+      } catch {
+        // ignore
+      }
+      this.bgmEl = null;
+    }
+    if (this.customBgmUrl) {
+      URL.revokeObjectURL(this.customBgmUrl);
+      this.customBgmUrl = null;
+    }
+    this.isCustomBgm = false;
+    this.customBgmTrackName = '内置圣诞八音盒联奏';
+    this.bgmMuted = false;
+    this._applyGainsSmooth(0.2);
+    this._startSynthJazzLoop();
+    return this.customBgmTrackName;
   }
 
   toggleAmbientMute() {
@@ -310,6 +394,52 @@ export class AudioManager {
           g.connect(this.ctx.destination);
           osc.start(now + 0.08 + i * 0.05);
           osc.stop(now + 0.65 + i * 0.05);
+        });
+      } else if (kind === 'lighting') {
+        // 圣诞树自下而上点亮仪式：2.5 八度升腾竖琴星光琶音 + 树顶璀璨和弦
+        const scale = [
+          261.63, 329.63, 392.0, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98,
+        ];
+        scale.forEach((freq, i) => {
+          const t0 = now + i * 0.27;
+          const osc = this.ctx.createOscillator();
+          const over = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const overGain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          over.type = 'triangle';
+          over.frequency.setValueAtTime(freq * 2, t0);
+          overGain.gain.value = 0.22;
+
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.075, t0 + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.05);
+
+          osc.connect(gain);
+          over.connect(overGain);
+          overGain.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t0);
+          over.start(t0);
+          osc.stop(t0 + 1.1);
+          over.stop(t0 + 1.1);
+        });
+
+        // 3.45s 树顶星芒点亮刹那：璀璨高音三和弦
+        const finaleTime = now + 3.35;
+        [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((freq) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, finaleTime);
+          g.gain.setValueAtTime(0.0001, finaleTime);
+          g.gain.linearRampToValueAtTime(0.055, finaleTime + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0001, finaleTime + 1.8);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(finaleTime);
+          osc.stop(finaleTime + 1.85);
         });
       } else if (kind === 'shutter') {
         const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.07, this.ctx.sampleRate);

@@ -4,14 +4,13 @@ import * as THREE from 'three';
  * HeroChristmasTree
  *
  * 纯电子微尘光韵粒子圣诞树（完全移除实体树叶贴片，纯光粒美学）：
- * 1. 18,000 颗 GPU GLSL 发光微尘粒子：
- *    - 8,500 颗超精细光韵微尘勾勒出层叠圣诞树轮廓
- *    - 4,800 颗香槟金与深红宝石双螺旋流光缎带（沿螺旋向树顶缓缓流动）
- *    - 2,400 颗钻石级闪烁星点灯珠（精细高光点缀，不糊白）
- *    - 2,300 颗环绕树身的悬浮金粉星云微尘
- * 2. 90 颗精巧悬浮高反光红宝石 & 鎏金彩球点缀 (InstancedMesh)
- * 3. 自定义 GLSL 八芒十字星芒树顶灯 (Billboard Starburst)
- * 4. 实时鼠标悬停星尘波动 + 点击冲击波 + 15 个可挂载挂点 + 一键「360° 星河散开 ↔ 汇聚成树」
+ * 1. 18,000 颗 GPU GLSL 发光微尘粒子（树身微尘 + 双螺旋流光缎带 + 钻石星点 + 外围星云）
+ * 2. 自下而上星光点亮仪式 (startLightingCeremony)：
+ *    - 金色双螺旋星光彗星带从树底 (y=0) 盘旋升腾至树顶 (y=6.8)
+ *    - 所经之处逐层点亮 18,000 颗微尘粒子与大厅灯光，最终引爆树顶八芒星芒
+ * 3. 90 颗精巧悬浮高反光红宝石 & 鎏金彩球点缀 (InstancedMesh)
+ * 4. 自定义 GLSL 八芒十字星芒树顶灯 (Billboard Starburst)
+ * 5. 实时鼠标悬停星尘波动 + 点击冲击波 + 15 个可挂载挂点 + 一键「360° 星河散开 ↔ 汇聚成树」
  */
 export class HeroChristmasTree {
   constructor(options = {}) {
@@ -25,6 +24,14 @@ export class HeroChristmasTree {
     this.isScattered = false;
     this.targetMorph = 0.0;
     this.currentMorph = 0.0;
+
+    // 自下而上点亮仪式状态（初始微暗待点亮，进入客厅或点击「点亮仪式」后自下而上璀璨点亮）
+    this.lightProgress = 0.0;
+    this.isLightingCeremony = false;
+    this.ceremonyElapsed = 0.0;
+    this.ceremonyDuration = 3.6;
+    this.topperFlash = 0.0;
+    this._onCeremonyComplete = null;
 
     this.hoverLocal = new THREE.Vector3(0, 3.0, 0);
     this.hoverStrength = 0.0;
@@ -42,6 +49,7 @@ export class HeroChristmasTree {
     this._buildBaseAuraAndGifts();
     this._buildJewelAccents();
     this._buildParticleSystem();
+    this._buildCeremonyRibbon();
     this._buildStarburstTopper();
     this._buildAnchorSlots();
     this._buildHitProxy();
@@ -107,7 +115,6 @@ export class HeroChristmasTree {
   }
 
   _buildBaseAuraAndGifts() {
-    // 树底发光微尘光环底座（替代粗糙树裙，呼应电子光韵美学）
     const auraCanvas = document.createElement('canvas');
     auraCanvas.width = 512;
     auraCanvas.height = 512;
@@ -130,20 +137,18 @@ export class HeroChristmasTree {
 
     const auraTex = new THREE.CanvasTexture(auraCanvas);
     auraTex.colorSpace = THREE.SRGBColorSpace;
-    const baseHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(3.15, 64),
-      new THREE.MeshBasicMaterial({
-        map: auraTex,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
+    this.baseHaloMat = new THREE.MeshBasicMaterial({
+      map: auraTex,
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const baseHalo = new THREE.Mesh(new THREE.CircleGeometry(3.15, 64), this.baseHaloMat);
     baseHalo.rotation.x = -Math.PI / 2;
     baseHalo.position.y = 0.02;
     this.group.add(baseHalo);
 
-    // 环绕底座的精致丝绒红 & 黑金礼盒（仅作点缀，比例克制）
     this.giftGroup = new THREE.Group();
     const boxMats = [
       new THREE.MeshStandardMaterial({ color: 0x7e1124, roughness: 0.65, metalness: 0.1 }),
@@ -193,7 +198,6 @@ export class HeroChristmasTree {
   }
 
   _buildJewelAccents() {
-    // 90 颗精巧微光宝石珠点缀在粒子树光晕中，避免喧宾夺主
     const sphereGeo = new THREE.SphereGeometry(0.044, 14, 14);
 
     const rubyMat = new THREE.MeshPhysicalMaterial({
@@ -258,7 +262,7 @@ export class HeroChristmasTree {
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
     const hdrMultipliers = new Float32Array(count);
-    const flowWeights = new Float32Array(count); // 仅流光缎带层沿螺旋上涌
+    const flowWeights = new Float32Array(count);
 
     const cChampagne = new THREE.Color(0xfff0cb);
     const cGoldWarm = new THREE.Color(0xf7bd5c);
@@ -277,12 +281,10 @@ export class HeroChristmasTree {
       let flow = 0.0;
 
       if (i < 8500) {
-        // 层 0：精细微尘构筑层叠电子圣诞树轮廓（带螺旋分支层次波浪）
         const t = Math.pow(Math.random(), 0.85);
         y = 0.25 + t * (this.height - 0.22);
         const tierWave = 0.84 + 0.19 * Math.sin(t * Math.PI * 14.0);
         const coneR = this.baseRadius * (1.0 - t * 0.95) * tierWave;
-        // 大部分微尘分布在树壳外圈附近，内部留通透感，拒绝白雾糊成一团
         const shellFill = 0.35 + 0.68 * Math.pow(Math.random(), 0.32);
         const r = coneR * shellFill;
         const angle = Math.random() * Math.PI * 2;
@@ -302,7 +304,6 @@ export class HeroChristmasTree {
         }
         size = 13.0 + Math.random() * 11.0;
       } else if (i < 13300) {
-        // 层 1：双螺旋流光缎带（香槟金 + 暗红宝石光带沿树身盘旋）
         const u = Math.random();
         const isCrimsonRibbon = i % 3 === 0;
         const turns = 6.2;
@@ -325,7 +326,6 @@ export class HeroChristmasTree {
         size = 16.0 + Math.random() * 12.0;
         flow = 1.0;
       } else if (i < 15700) {
-        // 层 2：闪烁高光钻石星点（点缀树身，触发精致 Bloom 闪烁）
         const t = Math.random();
         y = 0.32 + t * (this.height - 0.3);
         const coneR = this.baseRadius * (1.0 - t * 0.94) + 0.08 + Math.random() * 0.12;
@@ -337,7 +337,6 @@ export class HeroChristmasTree {
         hdr = 1.75;
         size = 22.0 + Math.random() * 14.0;
       } else {
-        // 层 3：环绕圣诞树外围飘浮的金色微尘星环
         const t = Math.random();
         y = 0.15 + t * (this.height + 0.85);
         const coneR = this.baseRadius * (1.0 - Math.min(0.9, t * 0.84));
@@ -355,7 +354,6 @@ export class HeroChristmasTree {
       treePositions[i3 + 1] = y;
       treePositions[i3 + 2] = z;
 
-      // 散开星河：铺满 34m 大厅空间的璀璨星系
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       const rad = 3.8 + Math.random() * 8.6;
@@ -393,6 +391,9 @@ export class HeroChristmasTree {
         uHoverStrength: { value: 0 },
         uBurstOrigin: { value: new THREE.Vector3(0, 3.2, 0.8) },
         uBurstAge: { value: 99.0 },
+        uLightProgress: { value: 0.0 },
+        uCeremonyActive: { value: 0.0 },
+        uTreeHeight: { value: this.height },
       },
       vertexShader: /* glsl */ `
         attribute vec3 aChaosPos;
@@ -409,6 +410,9 @@ export class HeroChristmasTree {
         uniform float uHoverStrength;
         uniform vec3 uBurstOrigin;
         uniform float uBurstAge;
+        uniform float uLightProgress;
+        uniform float uCeremonyActive;
+        uniform float uTreeHeight;
 
         varying vec3 vColor;
         varying float vAlpha;
@@ -426,24 +430,33 @@ export class HeroChristmasTree {
 
           vec3 basePos = mix(position, aChaosPos, ease);
 
-          // 树身双螺旋流光微微缓慢自转，充满电子光韵生命感
+          // 自下而上点亮波前高度
+          float waveY = mix(-0.45, uTreeHeight + 0.65, uLightProgress);
+          float litMask = smoothstep(waveY + 0.42, waveY - 0.62, position.y);
+          float litIntensity = mix(0.14, 1.0, litMask);
+
+          // 上升星光光环：经过树身时激起金色外扩星环与高能闪烁
+          float dyWave = position.y - waveY;
+          float waveRing = exp(-(dyWave * dyWave) / 0.16) * uCeremonyActive * (1.0 - ease);
+          if (waveRing > 0.002) {
+            basePos.xz = rot2d(waveRing * 0.55) * basePos.xz;
+            basePos.xz *= 1.0 + waveRing * 0.11;
+          }
+
           if (aFlow > 0.5 && ease < 0.5) {
             basePos.xz = rot2d(uTime * 0.18 * (1.0 - ease)) * basePos.xz;
           }
 
-          // 散开/汇聚时的 360° 星河旋涡
           float swirl = sin(ease * 3.1415926) * (3.0 + aPhase * 0.35);
           basePos.xz = rot2d(swirl) * basePos.xz;
           if (ease > 0.01) {
             basePos.xz = rot2d(uTime * 0.12 * ease) * basePos.xz;
           }
 
-          // 细腻的微尘悬浮呼吸
           float drift = sin(uTime * 1.4 + aPhase + basePos.y * 1.3) * (0.018 + ease * 0.16);
           basePos.x += drift;
           basePos.z += cos(uTime * 1.15 + aPhase) * (0.018 + ease * 0.14);
 
-          // 鼠标悬停 3D 星尘拨动波纹
           float hoverBoost = 0.0;
           if (uHoverStrength > 0.001) {
             vec3 toP = basePos - uHoverPos;
@@ -459,7 +472,6 @@ export class HeroChristmasTree {
             }
           }
 
-          // 点击树身扩散的金色冲击波环
           float burstBoost = 0.0;
           if (uBurstAge < 2.0) {
             float waveR = uBurstAge * 4.5;
@@ -474,12 +486,18 @@ export class HeroChristmasTree {
 
           float twinkle = 0.65 + 0.35 * sin(uTime * 3.2 + aPhase * 5.0);
           float flowPulse = aFlow > 0.5 ? (0.85 + 0.35 * sin(basePos.y * 1.8 - uTime * 3.2)) : 1.0;
-          float scaleGain = 1.0 + hoverBoost * 1.0 + burstBoost * 1.15 + ease * 0.45;
+          float scaleGain =
+            mix(0.62, 1.0, litMask) +
+            waveRing * 1.45 +
+            hoverBoost * 1.0 +
+            burstBoost * 1.15 +
+            ease * 0.45;
           gl_PointSize = aSize * twinkle * scaleGain * uPixelRatio * (1.65 / max(2.2, -mvPos.z));
 
-          vColor = mix(aColor, vec3(1.0, 0.93, 0.72), clamp(hoverBoost * 0.75 + burstBoost * 0.85, 0.0, 1.0));
-          vBoost = aHdr * flowPulse + hoverBoost * 0.95 + burstBoost * 1.25;
-          vAlpha = mix(0.62, 0.96, twinkle);
+          vec3 goldenIgnite = vec3(1.0, 0.94, 0.74);
+          vColor = mix(aColor, goldenIgnite, clamp(waveRing * 0.92 + hoverBoost * 0.75 + burstBoost * 0.85, 0.0, 1.0));
+          vBoost = aHdr * flowPulse * litIntensity + waveRing * 2.25 + hoverBoost * 0.95 + burstBoost * 1.25;
+          vAlpha = mix(0.28, mix(0.62, 0.96, twinkle), litMask) + waveRing * 0.4;
         }
       `,
       fragmentShader: /* glsl */ `
@@ -492,12 +510,11 @@ export class HeroChristmasTree {
           float d = length(uv);
           if (d > 0.5) discard;
 
-          // 锐利星点核心 + 柔和微光外圈（精细微尘质感）
           float core = exp(-d * d * 20.0);
           float halo = smoothstep(0.5, 0.0, d) * 0.42;
           float intensity = core + halo;
 
-          gl_FragColor = vec4(vColor * vBoost * intensity, intensity * vAlpha);
+          gl_FragColor = vec4(vColor * vBoost * intensity, clamp(intensity * vAlpha, 0.0, 1.0));
         }
       `,
     });
@@ -505,6 +522,136 @@ export class HeroChristmasTree {
     this.points = new THREE.Points(geometry, this.shaderMaterial);
     this.points.frustumCulled = false;
     this.group.add(this.points);
+  }
+
+  /**
+   * 点亮仪式专属：自下而上盘旋升腾的双股金色星光彗星带 + 跟随升空的暖金光源
+   */
+  _buildCeremonyRibbon() {
+    const ribbonCount = 220;
+    const positions = new Float32Array(ribbonCount * 3);
+    const colors = new Float32Array(ribbonCount * 3);
+    const sizes = new Float32Array(ribbonCount);
+
+    const cHead = new THREE.Color(0xfff8de);
+    const cTail = new THREE.Color(0xf5b14c);
+
+    for (let i = 0; i < ribbonCount; i += 1) {
+      const frac = (i % (ribbonCount / 2)) / (ribbonCount / 2); // 0 = 彗星头, 1 = 尾迹
+      const col = cHead.clone().lerp(cTail, frac);
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+      sizes[i] = (1.0 - frac * 0.72) * 34.0;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+    this.ribbonMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uOpacity: { value: 0.0 },
+      },
+      vertexShader: /* glsl */ `
+        attribute vec3 aColor;
+        attribute float aSize;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+          gl_PointSize = aSize * uPixelRatio * (1.8 / max(2.0, -mvPos.z));
+          vColor = aColor;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        varying vec3 vColor;
+        void main() {
+          vec2 uv = gl_PointCoord - 0.5;
+          float d = length(uv);
+          if (d > 0.5) discard;
+          float glow = exp(-d * d * 16.0) + smoothstep(0.5, 0.0, d) * 0.45;
+          gl_FragColor = vec4(vColor * glow * 2.4, clamp(glow * uOpacity, 0.0, 1.0));
+        }
+      `,
+    });
+
+    this.ceremonyRibbon = new THREE.Points(geo, this.ribbonMat);
+    this.ceremonyRibbon.frustumCulled = false;
+    this.ceremonyRibbon.visible = false;
+    this.group.add(this.ceremonyRibbon);
+
+    // 随星光环自下而上攀升的实时动态点光源
+    this.ceremonyLight = new THREE.PointLight(0xffd27d, 0, 14, 1.4);
+    this.ceremonyLight.position.set(0, 0.3, 0);
+    this.group.add(this.ceremonyLight);
+  }
+
+  _updateCeremonyRibbon(progress, elapsed) {
+    const active = this.isLightingCeremony && progress < 1.0;
+    this.ceremonyRibbon.visible = active;
+    if (!active) {
+      this.ribbonMat.uniforms.uOpacity.value = 0.0;
+      this.ceremonyLight.intensity = 0;
+      return;
+    }
+
+    const posAttr = this.ceremonyRibbon.geometry.attributes.position;
+    const count = posAttr.count;
+    const half = count / 2;
+    const headY = THREE.MathUtils.lerp(0.1, this.height + 0.18, progress);
+    const baseAngle = progress * Math.PI * 10.5 + elapsed * 1.4;
+
+    for (let i = 0; i < count; i += 1) {
+      const strand = i < half ? 0 : 1;
+      const idx = i % half;
+      const frac = idx / half;
+      const y = Math.max(0.05, headY - frac * 1.55);
+      const t = THREE.MathUtils.clamp(y / this.height, 0, 1);
+      const coneR = this.baseRadius * (1.0 - t * 0.94) + 0.16 + Math.sin(frac * Math.PI) * 0.08;
+      const angle = baseAngle + strand * Math.PI - frac * 4.4;
+      const jitter = (1.0 - frac) * 0.05;
+      posAttr.setXYZ(
+        i,
+        Math.cos(angle) * coneR + Math.sin(i * 1.7 + elapsed * 6) * jitter,
+        y,
+        Math.sin(angle) * coneR + Math.cos(i * 2.1 + elapsed * 6) * jitter,
+      );
+    }
+    posAttr.needsUpdate = true;
+
+    const fadeEdge = Math.min(1, progress * 6.0) * Math.min(1, (1.0 - progress) * 8.0 + 0.15);
+    this.ribbonMat.uniforms.uOpacity.value = fadeEdge;
+
+    this.ceremonyLight.position.set(
+      Math.cos(baseAngle) * 1.4,
+      headY,
+      Math.sin(baseAngle) * 1.4,
+    );
+    this.ceremonyLight.intensity = 9.5 * fadeEdge;
+  }
+
+  /**
+   * 触发圣诞树自下而上星光点亮仪式
+   * @param {() => void} [onComplete] 星光抵达树顶并点亮八芒星时回调
+   */
+  startLightingCeremony(onComplete = null) {
+    if (this.isScattered) {
+      this.isScattered = false;
+      this.targetMorph = 0.0;
+    }
+    this.lightProgress = 0.0;
+    this.ceremonyElapsed = 0.0;
+    this.isLightingCeremony = true;
+    this.topperFlash = 0.0;
+    this._onCeremonyComplete = onComplete;
   }
 
   _buildStarburstTopper() {
@@ -524,6 +671,7 @@ export class HeroChristmasTree {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
+        uIntensity: { value: 0.25 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -534,6 +682,7 @@ export class HeroChristmasTree {
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime;
+        uniform float uIntensity;
         varying vec2 vUv;
 
         void main() {
@@ -550,7 +699,7 @@ export class HeroChristmasTree {
           float rayD2 = exp(-abs(pr.x) * 34.0) * exp(-abs(pr.y) * 3.8);
 
           float glow = exp(-d * 4.8) * 1.3;
-          float total = (glow + (rayH + rayV) * 1.2 + (rayD1 + rayD2) * 0.7) * pulse;
+          float total = (glow + (rayH + rayV) * 1.2 + (rayD1 + rayD2) * 0.7) * pulse * uIntensity;
 
           vec3 col = mix(vec3(1.5, 0.95, 0.38), vec3(2.6, 2.3, 1.7), clamp(total * 0.55, 0.0, 1.0));
           gl_FragColor = vec4(col * total, clamp(total, 0.0, 1.0));
@@ -617,33 +766,6 @@ export class HeroChristmasTree {
   }
 
   _createLuxuryOrnament(type) {
-    if (type === 'ruby_star') {
-      // 极简高奢切割鸽血红宝石星芒吊坠（无乌鸦造型）
-      const group = new THREE.Group();
-      group.rotation.order = 'YXZ';
-      const goldMat = new THREE.MeshStandardMaterial({
-        color: 0xebd092,
-        metalness: 0.95,
-        roughness: 0.14,
-      });
-      const rubyMat = new THREE.MeshPhysicalMaterial({
-        color: 0xb80822,
-        emissive: 0x520410,
-        emissiveIntensity: 0.65,
-        roughness: 0.06,
-        clearcoat: 1.0,
-      });
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), rubyMat);
-      crystal.scale.set(0.82, 1.32, 0.58);
-      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.014, 10, 32), goldMat);
-      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 10, 32), goldMat);
-      ringB.rotation.y = Math.PI / 3;
-      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 8, 18), goldMat);
-      bail.position.y = 0.25;
-      group.add(crystal, ringA, ringB, bail);
-      return group;
-    }
-
     const mat = this._ornamentMaterials[type] ?? this._ornamentMaterials.ruby_orb;
     const pendant = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), mat);
     pendant.rotation.order = 'YXZ';
@@ -758,21 +880,53 @@ export class HeroChristmasTree {
     this.hoverStrength += (this.targetHoverStrength - this.hoverStrength) * Math.min(1, dt * 8.0);
     this.burstAge = Math.min(99.0, this.burstAge + dt);
 
+    // 推进自下而上点亮仪式
+    if (this.isLightingCeremony) {
+      this.ceremonyElapsed += dt;
+      const rawT = Math.min(1.0, this.ceremonyElapsed / this.ceremonyDuration);
+      // 平滑缓入缓出，让星光在树底优雅起步、中段流畅攀升、树顶华丽定格
+      this.lightProgress = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+
+      if (rawT >= 1.0) {
+        this.lightProgress = 1.0;
+        this.isLightingCeremony = false;
+        this.topperFlash = 1.0;
+        const topperWorld = new THREE.Vector3(0, this.height + 0.22, 0);
+        this.group.localToWorld(topperWorld);
+        this.triggerBurst(topperWorld);
+        const cb = this._onCeremonyComplete;
+        this._onCeremonyComplete = null;
+        if (cb) cb(topperWorld);
+      }
+    }
+
+    if (this.topperFlash > 0) {
+      this.topperFlash = Math.max(0, this.topperFlash - dt * 0.9);
+    }
+
+    this._updateCeremonyRibbon(this.lightProgress, elapsed);
+
     const uniforms = this.shaderMaterial.uniforms;
     uniforms.uTime.value = elapsed;
     uniforms.uMorph.value = this.currentMorph;
     uniforms.uHoverPos.value.lerp(this.hoverLocal, Math.min(1, dt * 14));
     uniforms.uHoverStrength.value = this.hoverStrength;
     uniforms.uBurstAge.value = this.burstAge;
+    uniforms.uLightProgress.value = this.lightProgress;
+    uniforms.uCeremonyActive.value = this.isLightingCeremony ? 1.0 : 0.0;
 
-    // 90 颗悬浮红金宝石球同步在树态/星河态间平滑移动
+    if (this.baseHaloMat) {
+      this.baseHaloMat.opacity = 0.22 + this.lightProgress * 0.78;
+    }
+
     const updateBaubles = (mesh, store) => {
       for (let i = 0; i < store.length; i += 1) {
         const b = store[i];
         this._dummy.position.lerpVectors(b.treePos, b.chaosPos, this.currentMorph);
         this._dummy.position.y += Math.sin(elapsed * 1.4 + b.phase) * (0.04 + 0.14 * this.currentMorph);
         this._dummy.rotation.set(0, elapsed * 0.55 + b.phase, 0);
-        this._dummy.scale.setScalar(b.baseScale);
+        const baubleLit = THREE.MathUtils.clamp((this.lightProgress * this.height - b.treePos.y + 0.6) / 0.8, 0.35, 1.0);
+        this._dummy.scale.setScalar(b.baseScale * baubleLit);
         this._dummy.updateMatrix();
         mesh.setMatrixAt(i, this._dummy.matrix);
       }
@@ -781,10 +935,14 @@ export class HeroChristmasTree {
     updateBaubles(this.rubyBaubles, this._rubyTransforms);
     updateBaubles(this.goldBaubles, this._goldTransforms);
 
-    // 树顶八芒星芒朝向摄像机
+    // 树顶八芒星随点亮进度爆发式亮起
+    const topperLit = THREE.MathUtils.smoothstep(this.lightProgress, 0.86, 1.0);
+    const starScale = 0.35 + topperLit * 0.65 + this.topperFlash * 0.62;
+    this.starGroup.scale.setScalar(starScale);
     this.starGroup.position.y =
       this.height + 0.22 + this.currentMorph * 0.9 + Math.sin(elapsed * 2.0) * 0.04;
     this.starFlareMat.uniforms.uTime.value = elapsed;
+    this.starFlareMat.uniforms.uIntensity.value = 0.18 + topperLit * 0.82 + this.topperFlash * 1.35;
     if (camera) {
       this.starFlarePlane.lookAt(camera.position);
     }
@@ -798,7 +956,6 @@ export class HeroChristmasTree {
           slot.node.getWorldPosition(slotWorld);
           const dx = camera.position.x - slotWorld.x;
           const dz = camera.position.z - slotWorld.z;
-          // 严格使用 YXZ 纯水平朝向，360° 绕到树后方绝不会上下翻转
           ornament.rotation.set(0, Math.atan2(dx, dz), Math.sin(elapsed * 1.8 + slot.phase) * 0.09);
         }
       }

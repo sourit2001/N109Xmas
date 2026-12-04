@@ -74,6 +74,18 @@ export const VOICE_LINES = {
     },
   ],
 
+  // 圣诞树自下而上星光点亮仪式
+  LIGHTING_CEREMONY: [
+    {
+      id: 'lighting_01',
+      speaker: '秦彻',
+      text: '“看好了，从树底升起的每一道星光，都是今晚为你点亮的平安夜。”',
+      audioPath: '/audio/voice/sylus_lighting_01.mp3', // [替换为实际语音文件]
+      affectionDelta: 6,
+      durationFallback: 5400,
+    },
+  ],
+
   // 粒子圣诞树一键星河散开 / 汇聚互动
   TREE_SCATTER: [
     {
@@ -217,38 +229,53 @@ export const VOICE_LINES = {
     {
       id: 'east_lounge_01',
       speaker: '秦彻',
-      text: '“黑胶唱片已经选好了，威士忌也醒得差不多。逛累了就去沙发上窝着——这整座顶层大厅，今晚只招待你。”',
+      text: '“黑胶唱片机就在旁边，想换哪首歌自己放上去——这整座顶层大厅，今晚只招待你。”',
       audioPath: '/audio/voice/sylus_lounge.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 5200,
     },
   ],
+
+  // 9. 用户放入自定义黑胶 BGM
+  CUSTOM_BGM: [
+    {
+      id: 'custom_bgm_01',
+      speaker: '秦彻',
+      text: '“换上你自己挑的唱片了？嗯，旋律不错——今晚客厅的氛围，全听你的。”',
+      audioPath: '/audio/voice/sylus_custom_bgm.mp3', // [替换为实际语音文件]
+      affectionDelta: 5,
+      durationFallback: 5000,
+    },
+  ],
 };
 
-// 圣诞树下礼盒拆出的 3 款极简高奢 3D 礼物鉴赏
+// 圣诞树下礼盒拆出的 3 款高奢 2D 珠宝藏品图鉴
 export const CHRISTMAS_GIFTS = [
   {
     id: 'ruby_pendant',
     tag: 'HIGH JEWELRY · 01 / 03',
-    title: '鸽血红宝石吊坠',
-    description: '高折射祖母绿切割鸽血红宝石主石，由四爪极简香槟金镶座托起，只配得上今晚最耀眼的人。',
+    title: '巴洛克鸽血红宝石吊坠',
+    image: '/textures/ornament_ruby_raw.jpg',
+    description: '高折射祖母绿切割鸽血红宝石主石，由巴洛克雕花古金托座环抱，只配得上今晚最耀眼的人。',
     quote: '“盖了我的印记，以后走到哪儿都算我罩着。” —— 秦彻',
     voiceIndex: 0,
   },
   {
-    id: 'ruby_ring',
-    tag: 'NOIR SIGNET · 02 / 03',
-    title: '暗金黑曜石红宝石戒',
-    description: '拉丝香槟金戒托内嵌深邃黑曜石，冠以一颗方切鸽血红宝石，低调却锋芒难掩。',
+    id: 'velvet_gift',
+    tag: 'NOIR ATELIER · 02 / 03',
+    title: '黑金丝绒秘藏礼盒',
+    image: '/textures/ornament_gift_raw.jpg',
+    description: '暗夜黑丝绒与酒红缎面拼接高定礼盒，系以香槟金缎带，藏着 N109 区只属于你的平安夜特权。',
     quote: '“今晚 N109 区所有亮着灯的橱窗，你都可以随便挑。” —— 秦彻',
     voiceIndex: 1,
   },
   {
-    id: 'crystal_decanter',
-    tag: 'N109 RESERVE · 03 / 03',
-    title: '暗夜水晶醒酒樽',
-    description: '多面精雕水晶醒酒樽内盛陈年琥珀威士忌，金环束颈，只待与你共饮平安夜。',
-    quote: '“今晚不许早退，陪我喝完这一杯。” —— 秦彻',
+    id: 'clockwork_ruby',
+    tag: 'N109 COLLECTOR · 03 / 03',
+    title: '暗金机械红宝石挂坠',
+    image: '/textures/ornament_gear_raw.jpg',
+    description: '精密镂空古金发条齿轮嵌以深邃红宝石心核，滴答流转间，把今晚零点的钟声永远留住。',
+    quote: '“今晚不许早退，这整间屋子的时间都归你。” —— 秦彻',
     voiceIndex: 2,
   },
 ];
