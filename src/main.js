@@ -9,7 +9,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 // import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { AudioManager } from './audio/AudioManager.js';
-import { POLAROID_QUOTES, VOICE_LINES } from './config/voiceLines.js';
+import { CHRISTMAS_GIFTS, POLAROID_QUOTES, VOICE_LINES } from './config/voiceLines.js';
 import { HeroChristmasTree } from './scene/HeroChristmasTree.js';
 import { FireworkSystem } from './scene/FireworkSystem.js';
 import { GothicLivingRoom } from './scene/GothicLivingRoom.js';
@@ -50,6 +50,7 @@ const btnScatterToggle = document.getElementById('btn-scatter-toggle');
 const scatterIconEl = document.getElementById('scatter-icon');
 const scatterLabelEl = document.getElementById('scatter-label');
 const btnFirework = document.getElementById('btn-firework');
+const btnOpenGift = document.getElementById('btn-open-gift');
 const btnMoodToggle = document.getElementById('btn-mood-toggle');
 const moodLabelEl = document.getElementById('mood-label');
 const btnCamera = document.getElementById('btn-camera');
@@ -57,6 +58,15 @@ const polaroidModal = document.getElementById('polaroid-modal');
 const polaroidPreviewImg = document.getElementById('polaroid-preview-img');
 const btnPolaroidClose = document.getElementById('btn-polaroid-close');
 const btnPolaroidDownload = document.getElementById('btn-polaroid-download');
+const giftModal = document.getElementById('gift-modal');
+const giftModalTag = document.getElementById('gift-modal-tag');
+const giftModalTitle = document.getElementById('gift-modal-title');
+const giftModalImg = document.getElementById('gift-modal-img');
+const giftModalDesc = document.getElementById('gift-modal-desc');
+const giftModalQuote = document.getElementById('gift-modal-quote');
+const btnGiftNext = document.getElementById('btn-gift-next');
+const btnGiftClose = document.getElementById('btn-gift-close');
+const btnGiftCloseX = document.getElementById('btn-gift-close-x');
 
 /* ============================================================================
  * 2. Three.js 场景、RoomEnvironment PBR 反射与 UnrealBloomPass 后期
@@ -244,99 +254,85 @@ giftBroochGroup.visible = false;
   scene.add(giftBroochGroup);
 }
 
-// 3D 梅菲斯特停栖在暖金球形落地灯架上
-const mephistoGroup = new THREE.Group();
-let mephistoLeftWing = null;
-let mephistoRightWing = null;
-let mephistoFlapTime = 0;
+// 高精写实梅菲斯特（停栖于雕花黄铜球形落地灯架上，灯杆稳固垂直绝不歪斜晃动）
+let mephistoBillboard = null;
+let mephistoLampLight = null;
+const mephistoBasePos = new THREE.Vector3(3.65, 1.72, 2.25);
+let mephistoPulseTime = 0;
+
+function createChromaKeyedTexture(image) {
+  const c = document.createElement('canvas');
+  c.width = image.width;
+  c.height = image.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+
+  const imgData = ctx.getImageData(0, 0, c.width, c.height);
+  const d = imgData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const maxRB = Math.max(r, b);
+    const greenDominance = g - maxRB;
+
+    if (greenDominance > 26 && g > 85) {
+      const t = Math.min(1, (greenDominance - 26) / 68);
+      d[i + 3] = Math.round(255 * (1 - t));
+      d[i + 1] = Math.min(g, Math.round((r + b) * 0.5));
+    } else if (greenDominance > 6 && g > 68) {
+      d[i + 1] = Math.min(g, Math.round(maxRB + 4));
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
 
 function buildMephistoPerch() {
-  mephistoGroup.position.set(3.65, 0, 2.25);
-  mephistoGroup.scale.setScalar(1.16);
-  mephistoGroup.rotation.y = -0.52;
-
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8af6c, metalness: 0.92, roughness: 0.2 });
-  const ravenMat = new THREE.MeshStandardMaterial({
-    color: 0x15161d,
-    metalness: 0.62,
-    roughness: 0.28,
+  /*
+   * 【替换为自定义 .glb / 透明 PNG 梅菲斯特位置】
+   * 1. 若放入自定义透明 PNG：public/textures/mephisto_raven.png 会自动覆盖默认立绘
+   * 2. 若改用 Blender 3D 模型：取消顶部 GLTFLoader 注释并加载 '/models/mephisto_raven.glb'
+   */
+  const mat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    alphaTest: 0.08,
+    side: THREE.DoubleSide,
   });
 
-  const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.08, 20), goldMat);
-  baseDisc.position.y = 0.04;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.042, 1.52, 12), goldMat);
-  stem.position.y = 0.8;
+  mephistoBillboard = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 3.55), mat);
+  mephistoBillboard.position.copy(mephistoBasePos);
+  registerInteractive(mephistoBillboard, 'MEPHISTO_RAVEN', '梅菲斯特 · 点击听真实乌鸦鸣叫与互动');
+  scene.add(mephistoBillboard);
 
-  const lampDome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 24, 18),
-    new THREE.MeshStandardMaterial({
-      color: 0xffe4b8,
-      emissive: 0xffaa44,
-      emissiveIntensity: 1.75,
-      roughness: 0.35,
-    }),
+  mephistoLampLight = new THREE.PointLight(0xffb45a, 3.6, 8.5, 1.5);
+  mephistoLampLight.position.set(mephistoBasePos.x, 2.05, mephistoBasePos.z + 0.3);
+  scene.add(mephistoLampLight);
+
+  const loader = new THREE.TextureLoader();
+  loader.load(
+    '/textures/mephisto_raven.png',
+    (customPng) => {
+      customPng.colorSpace = THREE.SRGBColorSpace;
+      mat.map = customPng;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        mat.map = createChromaKeyedTexture(img);
+        mat.needsUpdate = true;
+      };
+      img.src = '/textures/mephisto_raven_raw.jpg';
+    },
   );
-  lampDome.position.y = 1.68;
-
-  const lampHood = new THREE.Mesh(
-    new THREE.SphereGeometry(0.265, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.54),
-    goldMat,
-  );
-  lampHood.position.y = 1.68;
-
-  const lampLocalLight = new THREE.PointLight(0xffb45a, 3.6, 8.0, 1.6);
-  lampLocalLight.position.set(0, 1.55, 0);
-
-  const armillary = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.01, 8, 20), goldMat);
-  armillary.position.set(0.18, 1.38, 0.08);
-  const armillary2 = armillary.clone();
-  armillary2.rotation.y = Math.PI / 2;
-
-  mephistoGroup.add(baseDisc, stem, lampDome, lampHood, lampLocalLight, armillary, armillary2);
-
-  const raven = new THREE.Group();
-  raven.position.set(0, 1.94, 0);
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.25, 10, 16), ravenMat);
-  torso.rotation.x = 0.52;
-  torso.position.y = 0.14;
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), ravenMat);
-  head.position.set(0, 0.33, 0.11);
-
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.15, 8), goldMat);
-  beak.rotation.x = Math.PI / 2 + 0.16;
-  beak.position.set(0, 0.31, 0.23);
-
-  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.18, 0.28) });
-  [-0.048, 0.048].forEach((xOff) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), eyeMat);
-    eye.position.set(xOff, 0.35, 0.178);
-    raven.add(eye);
-  });
-
-  const wingGeo = new THREE.BoxGeometry(0.045, 0.2, 0.32);
-  mephistoLeftWing = new THREE.Mesh(wingGeo, ravenMat);
-  mephistoLeftWing.position.set(-0.125, 0.18, 0.01);
-  mephistoRightWing = new THREE.Mesh(wingGeo, ravenMat);
-  mephistoRightWing.position.set(0.125, 0.18, 0.01);
-
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.28), ravenMat);
-  tail.rotation.x = -0.38;
-  tail.position.set(0, 0.04, -0.2);
-
-  raven.add(torso, head, beak, mephistoLeftWing, mephistoRightWing, tail);
-  mephistoGroup.add(raven);
-
-  const ravenHit = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.55, 2.7, 12),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  ravenHit.position.y = 1.35;
-  registerInteractive(ravenHit, 'MEPHISTO_RAVEN', '梅菲斯特 · 点击逗弄听语音');
-  mephistoGroup.add(ravenHit);
-
-  scene.add(mephistoGroup);
 }
 
 buildMephistoPerch();
@@ -367,13 +363,16 @@ function addAffection(delta) {
   setTimeout(() => affectionDeltaEl.classList.add('hidden'), 1100);
 }
 
-function triggerDialogue(categoryKey) {
+function triggerDialogue(categoryKey, forcedIndex = null) {
   const pool = VOICE_LINES[categoryKey];
   if (!pool || pool.length === 0) return;
 
-  const idx = state.voiceCycleCounters[categoryKey] ?? 0;
+  const idx =
+    forcedIndex !== null ? forcedIndex : (state.voiceCycleCounters[categoryKey] ?? 0);
   const line = pool[idx % pool.length];
-  state.voiceCycleCounters[categoryKey] = idx + 1;
+  if (forcedIndex === null) {
+    state.voiceCycleCounters[categoryKey] = idx + 1;
+  }
 
   addAffection(line.affectionDelta);
 
@@ -466,6 +465,19 @@ renderer.domElement.addEventListener('pointerleave', () => {
   hoverTooltip.classList.add('hidden');
 });
 
+let currentGiftIdx = 0;
+
+function openGiftModal(index) {
+  const gift = CHRISTMAS_GIFTS[index % CHRISTMAS_GIFTS.length];
+  giftModalTag.textContent = gift.tag;
+  giftModalTitle.textContent = gift.title;
+  giftModalImg.src = gift.image;
+  giftModalDesc.textContent = gift.description;
+  giftModalQuote.textContent = gift.quote;
+  giftModal.classList.remove('hidden');
+  triggerDialogue('GIFT_BOX', gift.voiceIndex);
+}
+
 renderer.domElement.addEventListener('pointerup', (e) => {
   const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
   if (moved > 7) return;
@@ -481,23 +493,17 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (id === 'CHRISTMAS_TREE') {
     handleOrnamentAttachResult(heroTree.attachOrnament(state.selectedOrnament, hit.point));
   } else if (id === 'MEPHISTO_RAVEN') {
-    mephistoFlapTime = 1.35;
+    mephistoPulseTime = 0.85;
     audioManager.playSfx('crow');
-    spawnSparkleBurst(new THREE.Vector3(3.65, 2.5, 2.25), 0xe62042, 36);
+    spawnSparkleBurst(new THREE.Vector3(mephistoBasePos.x, 2.85, mephistoBasePos.z), 0xe62042, 36);
     triggerDialogue('MEPHISTO_RAVEN');
   } else if (id === 'GIFT_BOX') {
-    giftOpened = !giftOpened;
-    giftBroochGroup.visible = giftOpened;
+    giftOpened = true;
+    giftBroochGroup.visible = true;
     audioManager.playSfx('chime');
     spawnSparkleBurst(new THREE.Vector3(0, 0.9, 2.5), 0xffd782, 46);
-    if (giftOpened) {
-      focusCameraTemporarily(
-        new THREE.Vector3(0.5, 2.1, 6.4),
-        new THREE.Vector3(0, 0.9, 2.0),
-        3200,
-      );
-    }
-    triggerDialogue('GIFT_BOX');
+    openGiftModal(currentGiftIdx);
+    currentGiftIdx = (currentGiftIdx + 1) % CHRISTMAS_GIFTS.length;
   } else if (id === 'FIREPLACE') {
     const level = livingRoom.cycleFireLevel();
     audioManager.setFireLevel(level);
@@ -562,6 +568,15 @@ btnFirework.addEventListener('click', () => {
   fireworkSystem.launchBurst(new THREE.Vector3(-4.2, 8.6, -3.5));
   fireworkSystem.launchBurst(new THREE.Vector3(4.5, 9.2, -3.2));
   triggerDialogue('FIREWORK');
+});
+
+btnOpenGift.addEventListener('click', () => {
+  giftOpened = true;
+  giftBroochGroup.visible = true;
+  audioManager.playSfx('chime');
+  spawnSparkleBurst(new THREE.Vector3(0, 0.9, 2.5), 0xffd782, 46);
+  openGiftModal(currentGiftIdx);
+  currentGiftIdx = (currentGiftIdx + 1) % CHRISTMAS_GIFTS.length;
 });
 
 btnMoodToggle.addEventListener('click', () => {
@@ -678,6 +693,18 @@ btnPolaroidDownload.addEventListener('click', () => {
   link.click();
 });
 
+btnGiftNext.addEventListener('click', () => {
+  audioManager.playSfx('chime');
+  openGiftModal(currentGiftIdx);
+  currentGiftIdx = (currentGiftIdx + 1) % CHRISTMAS_GIFTS.length;
+});
+
+[btnGiftClose, btnGiftCloseX].forEach((btn) => {
+  btn.addEventListener('click', () => {
+    giftModal.classList.add('hidden');
+  });
+});
+
 /* ============================================================================
  * 8. 主渲染循环与响应式缩放
  * ============================================================================ */
@@ -698,14 +725,19 @@ function animate() {
   treeCoreLightLow.intensity = baseLow * warmPulse;
   treeCoreLightHigh.intensity = baseHigh * warmPulse;
 
-  if (mephistoFlapTime > 0 && mephistoLeftWing && mephistoRightWing) {
-    mephistoFlapTime = Math.max(0, mephistoFlapTime - dt);
-    const flap = Math.sin(mephistoFlapTime * 22) * 0.68;
-    mephistoLeftWing.rotation.z = flap;
-    mephistoRightWing.rotation.z = -flap;
-  } else if (mephistoLeftWing && mephistoRightWing) {
-    mephistoLeftWing.rotation.z *= 0.85;
-    mephistoRightWing.rotation.z *= 0.85;
+  // 灯杆稳固垂直立于地面，绝不歪斜晃动；仅随水平视角朝向镜头，点击时灯罩柔和脉动
+  if (mephistoBillboard) {
+    mephistoBillboard.lookAt(camera.position.x, mephistoBasePos.y, camera.position.z);
+    mephistoBillboard.rotation.z = 0;
+    mephistoBillboard.position.y = mephistoBasePos.y;
+  }
+  if (mephistoLampLight) {
+    if (mephistoPulseTime > 0) {
+      mephistoPulseTime = Math.max(0, mephistoPulseTime - dt);
+      mephistoLampLight.intensity = 3.6 + Math.sin(mephistoPulseTime * Math.PI * 2) * 2.4;
+    } else {
+      mephistoLampLight.intensity = 3.6;
+    }
   }
 
   if (giftBroochGroup.visible) {

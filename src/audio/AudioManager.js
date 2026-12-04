@@ -34,6 +34,9 @@ export class AudioManager {
     this.synthCrackleTimer = null;
     this.synthJazzTimer = null;
     this.synthChordIdx = 0;
+
+    // 真实乌鸦录音解码缓冲（零延迟播放）
+    this.crowBuffer = null;
   }
 
   /**
@@ -55,6 +58,9 @@ export class AudioManager {
         this.fireplaceGain = this.ctx.createGain();
         this.fireplaceGain.gain.value = this._targetFireplaceGain();
         this.fireplaceGain.connect(this.ctx.destination);
+
+        // 后台预加载真实乌鸦叫声 MP3 缓冲
+        this._preloadCrowBuffer();
       }
       this.isUnlocked = true;
 
@@ -63,6 +69,18 @@ export class AudioManager {
       this._initLoopTrack('fireplace', AMBIENT_AUDIO_CONFIG.fireplace.path);
     } catch {
       this.isUnlocked = true;
+    }
+  }
+
+  async _preloadCrowBuffer() {
+    if (!this.ctx || this.crowBuffer) return;
+    try {
+      const res = await fetch('/audio/sfx/crow_caw.mp3');
+      if (!res.ok) return;
+      const arr = await res.arrayBuffer();
+      this.crowBuffer = await this.ctx.decodeAudioData(arr);
+    } catch {
+      // ignore
     }
   }
 
@@ -245,24 +263,22 @@ export class AudioManager {
           osc.stop(now + i * 0.055 + 0.6);
         });
       } else if (kind === 'crow') {
-        const osc = this.ctx.createOscillator();
-        const filter = this.ctx.createBiquadFilter();
-        const gain = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(510, now);
-        osc.frequency.linearRampToValueAtTime(380, now + 0.14);
-        osc.frequency.linearRampToValueAtTime(450, now + 0.24);
-        filter.type = 'bandpass';
-        filter.frequency.value = 1050;
-        filter.Q.value = 3;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.3);
+        // 优先使用已解码的真实乌鸦录音 AudioBuffer（零延迟、原声真实质感）
+        if (this.crowBuffer && this.ctx) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.crowBuffer;
+          const g = this.ctx.createGain();
+          g.gain.value = 0.85;
+          src.connect(g);
+          g.connect(this.ctx.destination);
+          src.start(now);
+          return;
+        }
+        const crowAudio = new Audio('/audio/sfx/crow_caw.mp3');
+        crowAudio.volume = 0.85;
+        crowAudio.play().catch(() => {
+          this._preloadCrowBuffer();
+        });
       } else if (kind === 'firework') {
         // 柔和烟花升空 + 金色星火散开微响
         const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.25, this.ctx.sampleRate);

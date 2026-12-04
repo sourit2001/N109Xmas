@@ -120,6 +120,10 @@
             <span class="action-icon">🎆</span>
             <span>放烟花</span>
           </button>
+          <button id="btn-open-gift" class="action-btn" title="拆开圣诞树下的豪华礼盒">
+            <span class="action-icon">🎁</span>
+            <span>拆礼盒</span>
+          </button>
           <button id="btn-mood-toggle" class="action-btn" title="切换灯光氛围">
             <span class="action-icon">🕯</span>
             <span id="mood-label">暖金辉光</span>
@@ -130,6 +134,24 @@
           </button>
         </div>
       </footer>
+    </div>
+
+    <!-- 拆圣诞礼盒实物展示弹窗 -->
+    <div id="gift-modal" class="polaroid-modal hidden" role="dialog" aria-modal="true">
+      <div class="gift-sheet glass-panel">
+        <button id="btn-gift-close-x" class="modal-close" aria-label="关闭">✕</button>
+        <span id="gift-modal-tag" class="gift-tag">专属印记 · 01 / 03</span>
+        <h3 id="gift-modal-title">鸽血红宝石乌鸦胸针</h3>
+        <div class="gift-image-frame">
+          <img id="gift-modal-img" alt="圣诞礼盒惊喜实物图" />
+        </div>
+        <p id="gift-modal-desc" class="gift-desc"></p>
+        <p id="gift-modal-quote" class="gift-quote"></p>
+        <div class="gift-actions">
+          <button id="btn-gift-next" class="action-btn">🎁 再拆下一个礼盒</button>
+          <button id="btn-gift-close" class="btn-gold">收下这份礼物</button>
+        </div>
+      </div>
     </div>
 
     <!-- 拍立得纪念照预览与下载弹窗 -->

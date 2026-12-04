@@ -37,6 +37,7 @@ export class HeroChristmasTree {
     this._rubyTransforms = [];
     this._goldTransforms = [];
     this._dummy = new THREE.Object3D();
+    this._ornamentMaterials = this._preloadOrnamentMaterials();
 
     this._buildBaseAuraAndGifts();
     this._buildJewelAccents();
@@ -44,6 +45,116 @@ export class HeroChristmasTree {
     this._buildStarburstTopper();
     this._buildAnchorSlots();
     this._buildHitProxy();
+  }
+
+  _createChromaKeyedOrnamentTexture(image) {
+    const c = document.createElement('canvas');
+    c.width = image.width;
+    c.height = image.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+
+    const imgData = ctx.getImageData(0, 0, c.width, c.height);
+    const d = imgData.data;
+
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const maxRB = Math.max(r, b);
+      const greenDominance = g - maxRB;
+
+      if (greenDominance > 26 && g > 85) {
+        const t = Math.min(1, (greenDominance - 26) / 68);
+        d[i + 3] = Math.round(255 * (1 - t));
+        d[i + 1] = Math.min(g, Math.round((r + b) * 0.5));
+      } else if (greenDominance > 6 && g > 68) {
+        d[i + 1] = Math.min(g, Math.round(maxRB + 4));
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createCrowMedallionTexture(image) {
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+
+    // 顶部暗金吊环
+    ctx.strokeStyle = '#d8af6c';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(256, 46, 26, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 圆形黑曜石浮雕勋章底盘并裁剪绘入机械乌鸦胸针写实图
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(256, 282, 198, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    const sx = image.width * 0.34;
+    const sy = image.height * 0.24;
+    const sw = image.width * 0.39;
+    const sh = image.height * 0.5;
+    ctx.drawImage(image, sx, sy, sw, sh, 54, 80, 404, 404);
+    ctx.restore();
+
+    // 巴洛克双层鎏金外框
+    ctx.strokeStyle = '#d8af6c';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(256, 282, 198, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#7a1224';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(256, 282, 186, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _preloadOrnamentMaterials() {
+    const sources = {
+      ruby_orb: '/textures/ornament_ruby_raw.jpg',
+      gold_gear: '/textures/ornament_gear_raw.jpg',
+      mini_gift: '/textures/ornament_gift_raw.jpg',
+      crow_charm: '/textures/gift_brooch.jpg',
+    };
+
+    const materials = {};
+    Object.entries(sources).forEach(([key, url]) => {
+      const mat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        alphaTest: 0.08,
+        side: THREE.DoubleSide,
+      });
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        mat.map =
+          key === 'crow_charm'
+            ? this._createCrowMedallionTexture(img)
+            : this._createChromaKeyedOrnamentTexture(img);
+        mat.needsUpdate = true;
+      };
+      img.src = url;
+      materials[key] = mat;
+    });
+
+    return materials;
   }
 
   _buildBaseAuraAndGifts() {
@@ -133,8 +244,8 @@ export class HeroChristmasTree {
   }
 
   _buildJewelAccents() {
-    // 90 颗悬浮宝石与镜面金球点缀在粒子树光晕中，精巧高级不杂乱
-    const sphereGeo = new THREE.SphereGeometry(0.068, 16, 16);
+    // 90 颗精巧微光宝石珠点缀在粒子树光晕中，避免喧宾夺主
+    const sphereGeo = new THREE.SphereGeometry(0.044, 14, 14);
 
     const rubyMat = new THREE.MeshPhysicalMaterial({
       color: 0xcc102e,
@@ -557,78 +668,10 @@ export class HeroChristmasTree {
   }
 
   _createLuxuryOrnament(type) {
-    const ornament = new THREE.Group();
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xf4cb74,
-      metalness: 0.94,
-      roughness: 0.16,
-    });
-
-    if (type === 'ruby_orb') {
-      const gem = new THREE.Mesh(
-        new THREE.SphereGeometry(0.135, 20, 20),
-        new THREE.MeshPhysicalMaterial({
-          color: 0xcc1232,
-          emissive: 0x5c0615,
-          emissiveIntensity: 0.55,
-          roughness: 0.1,
-          metalness: 0.2,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.06,
-        }),
-      );
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.054, 0.044, 12), goldMat);
-      collar.position.y = 0.138;
-      ornament.add(gem, collar);
-    } else if (type === 'gold_gear') {
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 10, 24), goldMat);
-      for (let t = 0; t < 8; t += 1) {
-        const a = (t / 8) * Math.PI * 2;
-        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.038, 0.028), goldMat);
-        tooth.position.set(Math.cos(a) * 0.138, Math.sin(a) * 0.138, 0);
-        tooth.rotation.z = a;
-        ornament.add(tooth);
-      }
-      const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.06, 0),
-        new THREE.MeshStandardMaterial({
-          color: 0xff3b58,
-          emissive: 0xc81430,
-          emissiveIntensity: 1.4,
-          roughness: 0.14,
-        }),
-      );
-      ornament.add(wheel, core);
-    } else if (type === 'mini_gift') {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.17, 0.17, 0.17),
-        new THREE.MeshStandardMaterial({ color: 0x8a1126, roughness: 0.7, metalness: 0.1 }),
-      );
-      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.178, 0.178, 0.034), goldMat);
-      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.178, 0.178), goldMat);
-      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 8, 16), goldMat);
-      bow.position.y = 0.105;
-      ornament.add(box, rib1, rib2, bow);
-    } else {
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.12, 0.03, 20),
-        new THREE.MeshStandardMaterial({ color: 0x16171f, metalness: 0.7, roughness: 0.25 }),
-      );
-      disc.rotation.x = Math.PI / 2;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.016, 8, 24), goldMat);
-      const gemEye = new THREE.Mesh(
-        new THREE.SphereGeometry(0.032, 10, 10),
-        new THREE.MeshStandardMaterial({
-          color: 0xff304c,
-          emissive: 0xe61938,
-          emissiveIntensity: 1.9,
-        }),
-      );
-      gemEye.position.z = 0.022;
-      ornament.add(disc, rim, gemEye);
-    }
-
-    return ornament;
+    const mat = this._ornamentMaterials[type] ?? this._ornamentMaterials.ruby_orb;
+    const pendant = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), mat);
+    pendant.userData.isPendant = true;
+    return pendant;
   }
 
   setHoverPoint(worldPoint) {
@@ -774,8 +817,12 @@ export class HeroChristmasTree {
       slot.node.position.lerpVectors(slot.treePos, slot.chaosPos, this.currentMorph);
       if (slot.occupied && slot.node.children.length > 0) {
         const ornament = slot.node.children[0];
-        ornament.rotation.y = elapsed * 0.7 + slot.phase;
-        ornament.rotation.z = Math.sin(elapsed * 1.8 + slot.phase) * 0.08;
+        if (camera) {
+          const slotWorld = new THREE.Vector3();
+          slot.node.getWorldPosition(slotWorld);
+          ornament.lookAt(camera.position.x, slotWorld.y, camera.position.z);
+        }
+        ornament.rotation.z = Math.sin(elapsed * 1.8 + slot.phase) * 0.09;
       }
     }
 

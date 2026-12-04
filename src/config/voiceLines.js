@@ -135,6 +135,14 @@ export const VOICE_LINES = {
       affectionDelta: 6,
       durationFallback: 5000,
     },
+    {
+      id: 'gift_03',
+      speaker: '秦彻',
+      text: '“这瓶陈年威士忌藏了很久，正好留到平安夜开封。今晚不许早退，陪我喝完。”',
+      audioPath: '/audio/voice/sylus_gift_03.mp3', // [替换为实际语音文件]
+      affectionDelta: 7,
+      durationFallback: 5200,
+    },
   ],
 
   // 4. 暖金冬夜烟花互动 (FIREWORK)
@@ -216,6 +224,37 @@ export const VOICE_LINES = {
     },
   ],
 };
+
+// 圣诞树下礼盒拆出的 3 款实体豪华礼物图鉴
+export const CHRISTMAS_GIFTS = [
+  {
+    id: 'gift_brooch',
+    tag: '专属印记 · 01 / 03',
+    title: '鸽血红宝石乌鸦胸针',
+    image: '/textures/gift_brooch.jpg',
+    description: '黑天鹅绒盒内静静躺着一枚镶嵌鸽血红宝石的暗金乌鸦胸针，背面刻着极小的平安夜日期。',
+    quote: '“盖了我的印记，以后走到哪儿都算我罩着。” —— 秦彻',
+    voiceIndex: 0,
+  },
+  {
+    id: 'gift_vinyl',
+    tag: '黑胶珍藏 · 02 / 03',
+    title: '暗夜圣诞限定红胶唱片',
+    image: '/textures/gift_vinyl.jpg',
+    description: '手工黑皮鎏金手提箱中收录着一张酒红色半透明限量黑胶唱片，只待夜深时放上唱机缓缓转动。',
+    quote: '“今晚 N109 区所有亮着灯的橱窗，你都可以随便挑。” —— 秦彻',
+    voiceIndex: 1,
+  },
+  {
+    id: 'gift_whiskey',
+    tag: '平安夜微醺 · 03 / 03',
+    title: 'N109 陈年琥珀威士忌礼盒',
+    image: '/textures/gift_whiskey.jpg',
+    description: '深色黑曜石木礼盒内嵌水晶威士忌醒酒瓶与一对雕花对杯，琥珀酒液在烛光下折射出迷人光泽。',
+    quote: '“今晚不许早退，陪我喝完这一杯。” —— 秦彻',
+    voiceIndex: 2,
+  },
+];
 
 // 拍立得纪念照随机圣诞寄语
 export const POLAROID_QUOTES = [
