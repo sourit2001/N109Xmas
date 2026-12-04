@@ -203,6 +203,18 @@ export const VOICE_LINES = {
       durationFallback: 4800,
     },
   ],
+
+  // 8. 东侧巴洛克沙发与黑胶墙互动 (EAST_LOUNGE)
+  EAST_LOUNGE: [
+    {
+      id: 'east_lounge_01',
+      speaker: '秦彻',
+      text: '“黑胶唱片已经选好了，威士忌也醒得差不多。逛累了就去沙发上窝着——这整座顶层大厅，今晚只招待你。”',
+      audioPath: '/audio/voice/sylus_lounge.mp3', // [替换为实际语音文件]
+      affectionDelta: 5,
+      durationFallback: 5200,
+    },
+  ],
 };
 
 // 拍立得纪念照随机圣诞寄语

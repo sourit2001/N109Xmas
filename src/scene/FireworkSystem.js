@@ -3,22 +3,20 @@ import * as THREE from 'three';
 /**
  * FireworkSystem
  *
- * 360° 暖金高空烟花与漫天飘雪系统（复刻参考图冬夜星火与雪景氛围）：
- * - 1,200 颗柔和雪花与暖金光斑环绕整个 360° 客厅空间缓缓飘落
- * - 点击「放烟花」或自动定时在圣诞树四周高空绽放暖金星火烟花
+ * 适配 34m × 15.5m 顶层哥特大厅尺度的 360° 暖金高空烟花与飘雪系统
  */
 export class FireworkSystem {
   constructor(scene, bokehTexture) {
     this.scene = scene;
     this.bokehTexture = bokehTexture;
     this.bursts = [];
-    this.autoTimer = 1.8;
+    this.autoTimer = 2.0;
 
     this._buildSnowSystem();
   }
 
   _buildSnowSystem() {
-    const count = 1200;
+    const count = 1600;
     const pos = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     this._snowMeta = [];
@@ -28,8 +26,8 @@ export class FireworkSystem {
 
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2;
-      const rad = 1.2 + Math.random() * 13.5;
-      const y = 0.2 + Math.random() * 10.5;
+      const rad = 1.6 + Math.random() * 20.5;
+      const y = 0.2 + Math.random() * 14.8;
       pos[i * 3] = Math.cos(angle) * rad;
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = Math.sin(angle) * rad;
@@ -41,9 +39,9 @@ export class FireworkSystem {
       colors[i * 3 + 2] = col.b;
 
       this._snowMeta.push({
-        speedY: 0.35 + Math.random() * 0.55,
+        speedY: 0.42 + Math.random() * 0.65,
         phase: Math.random() * Math.PI * 2,
-        swayAmp: 0.15 + Math.random() * 0.25,
+        swayAmp: 0.18 + Math.random() * 0.28,
       });
     }
 
@@ -55,10 +53,10 @@ export class FireworkSystem {
       geo,
       new THREE.PointsMaterial({
         map: this.bokehTexture,
-        size: 0.14,
+        size: 0.18,
         vertexColors: true,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.68,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -68,19 +66,19 @@ export class FireworkSystem {
 
   launchBurst(customOrigin = null) {
     const angle = Math.random() * Math.PI * 2;
-    const dist = 4.2 + Math.random() * 3.6;
+    const dist = 5.5 + Math.random() * 5.2;
     const origin =
       customOrigin ??
-      new THREE.Vector3(Math.cos(angle) * dist, 4.6 + Math.random() * 2.4, Math.sin(angle) * dist);
+      new THREE.Vector3(Math.cos(angle) * dist, 7.2 + Math.random() * 3.8, Math.sin(angle) * dist);
 
-    const count = 150;
+    const count = 170;
     const pos = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const vels = [];
 
-    const cGold = new THREE.Color(2.1, 1.45, 0.55);
-    const cCream = new THREE.Color(2.4, 2.05, 1.35);
-    const cRuby = new THREE.Color(2.0, 0.38, 0.48);
+    const cGold = new THREE.Color(2.0, 1.4, 0.55);
+    const cCream = new THREE.Color(2.3, 1.95, 1.3);
+    const cRuby = new THREE.Color(1.9, 0.35, 0.45);
 
     for (let i = 0; i < count; i += 1) {
       pos[i * 3] = origin.x;
@@ -89,11 +87,11 @@ export class FireworkSystem {
 
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 1.2 + Math.random() * 2.6;
+      const speed = 1.6 + Math.random() * 3.2;
       vels.push(
         new THREE.Vector3(
           Math.sin(phi) * Math.cos(theta) * speed,
-          Math.cos(phi) * speed + 0.55,
+          Math.cos(phi) * speed + 0.65,
           Math.sin(phi) * Math.sin(theta) * speed,
         ),
       );
@@ -111,7 +109,7 @@ export class FireworkSystem {
 
     const mat = new THREE.PointsMaterial({
       map: this.bokehTexture,
-      size: 0.2,
+      size: 0.25,
       vertexColors: true,
       transparent: true,
       opacity: 1.0,
@@ -121,39 +119,36 @@ export class FireworkSystem {
 
     const points = new THREE.Points(geo, mat);
     this.scene.add(points);
-    this.bursts.push({ points, vels, age: 0, life: 2.3 });
+    this.bursts.push({ points, vels, age: 0, life: 2.5 });
   }
 
   update(dt, elapsed) {
-    // 1. 飘雪更新
     const sPos = this.snowPoints.geometry.attributes.position;
     for (let i = 0; i < sPos.count; i += 1) {
       const m = this._snowMeta[i];
       let y = sPos.getY(i) - m.speedY * dt;
       let x = sPos.getX(i) + Math.sin(elapsed * 0.8 + m.phase) * m.swayAmp * dt;
-      if (y < 0.08) {
-        y = 10.6;
+      if (y < 0.1) {
+        y = 14.8;
       }
       sPos.setY(i, y);
       sPos.setX(i, x);
     }
     sPos.needsUpdate = true;
 
-    // 2. 自动节日烟花节奏
     this.autoTimer -= dt;
     if (this.autoTimer <= 0) {
       this.launchBurst();
       this.autoTimer = 4.2 + Math.random() * 2.5;
     }
 
-    // 3. 烟花粒子物理重力衰减
     for (let i = this.bursts.length - 1; i >= 0; i -= 1) {
       const b = this.bursts[i];
       b.age += dt;
       const pAttr = b.points.geometry.attributes.position;
       for (let j = 0; j < b.vels.length; j += 1) {
-        b.vels[j].multiplyScalar(Math.exp(-1.1 * dt));
-        b.vels[j].y -= 1.05 * dt;
+        b.vels[j].multiplyScalar(Math.exp(-1.05 * dt));
+        b.vels[j].y -= 1.15 * dt;
         pAttr.setX(j, pAttr.getX(j) + b.vels[j].x * dt);
         pAttr.setY(j, pAttr.getY(j) + b.vels[j].y * dt);
         pAttr.setZ(j, pAttr.getZ(j) + b.vels[j].z * dt);
