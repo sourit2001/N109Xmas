@@ -43,6 +43,7 @@ const btnVinylPlayer = document.getElementById('btn-vinyl-player');
 
 const btnBgmMute = document.getElementById('btn-bgm-mute');
 const btnAmbientMute = document.getElementById('btn-ambient-mute');
+const btnSfxMute = document.getElementById('btn-sfx-mute');
 const dialogueBubble = document.getElementById('dialogue-bubble');
 const dialogueSpeaker = document.getElementById('dialogue-speaker');
 const dialogueText = document.getElementById('dialogue-text');
@@ -233,12 +234,12 @@ scene.add(heroTree.group);
 registerInteractive(
   heroTree.hitProxy,
   'CHRISTMAS_TREE',
-  '微尘光韵圣诞树 · 悬停拨动星尘 / 点击挂饰',
+  '圣诞树 · 挂饰',
 );
 registerInteractive(
   heroTree.giftHitProxy,
   'GIFT_BOX',
-  '丝绒圣诞礼物堆 · 点击拆开惊喜',
+  '礼盒 · 拆礼物',
 );
 
 let mephistoBillboard = null;
@@ -294,7 +295,7 @@ function buildMephistoPerch() {
   mephistoBillboard = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 3.55), mat);
   mephistoBillboard.rotation.order = 'YXZ';
   mephistoBillboard.position.copy(mephistoBasePos);
-  registerInteractive(mephistoBillboard, 'MEPHISTO_RAVEN', '梅菲斯特 · 点击听真实乌鸦鸣叫与互动');
+  registerInteractive(mephistoBillboard, 'MEPHISTO_RAVEN', '梅菲斯特');
   scene.add(mephistoBillboard);
 
   mephistoLampLight = new THREE.PointLight(0xffb45a, 3.6, 8.5, 1.5);
@@ -303,7 +304,7 @@ function buildMephistoPerch() {
 
   const loader = new THREE.TextureLoader();
   loader.load(
-    '/textures/mephisto_raven.png',
+    'textures/mephisto_raven.png',
     (customPng) => {
       customPng.colorSpace = THREE.SRGBColorSpace;
       mat.map = customPng;
@@ -317,7 +318,7 @@ function buildMephistoPerch() {
         mat.map = createChromaKeyedTexture(img);
         mat.needsUpdate = true;
       };
-      img.src = '/textures/mephisto_raven_raw.jpg';
+      img.src = 'textures/mephisto_raven_raw.jpg';
     },
   );
 }
@@ -373,35 +374,43 @@ function renderLuxury2DGiftCard(canvas, imageUrl) {
   const h = canvas.height;
   drawGiftBackdrop(ctx, w, h);
 
-  const paintKeyed = (keyedCanvas) => {
-    drawGiftBackdrop(ctx, w, h);
-    const maxW = w * 0.68;
-    const maxH = h * 0.78;
-    const scale = Math.min(maxW / keyedCanvas.width, maxH / keyedCanvas.height);
-    const dw = keyedCanvas.width * scale;
-    const dh = keyedCanvas.height * scale;
+  const paintPhoto = (img) => {
+    ctx.clearRect(0, 0, w, h);
+
+    // 居中裁切高清铺满画幅（cover）
+    const scale = Math.max(w / img.width, h / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
     const dx = (w - dw) * 0.5;
     const dy = (h - dh) * 0.5;
+    ctx.drawImage(img, dx, dy, dw, dh);
 
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 14;
-    ctx.drawImage(keyedCanvas, dx, dy, dw, dh);
-    ctx.restore();
+    // 极轻电影暗角，提升高奢图鉴质感
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(6, 4, 8, 0.42)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+
+    // 香槟金双层极细画框
+    ctx.strokeStyle = 'rgba(216, 175, 108, 0.52)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.strokeStyle = 'rgba(216, 175, 108, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(21, 21, w - 42, h - 42);
   };
 
   if (giftImageCache.has(imageUrl)) {
-    paintKeyed(giftImageCache.get(imageUrl));
+    paintPhoto(giftImageCache.get(imageUrl));
     return;
   }
 
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
-    const keyed = createChromaKeyedCanvas(img);
-    giftImageCache.set(imageUrl, keyed);
-    paintKeyed(keyed);
+    giftImageCache.set(imageUrl, img);
+    paintPhoto(img);
   };
   img.src = imageUrl;
 }
@@ -534,9 +543,14 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (hits.length > 0) {
     renderer.domElement.style.cursor = 'pointer';
     hoverTooltip.textContent = hits[0].object.userData.label;
-    hoverTooltip.style.left = `${Math.min(window.innerWidth - 110, Math.max(110, e.clientX))}px`;
-    hoverTooltip.style.top = `${e.clientY}px`;
     hoverTooltip.classList.remove('hidden');
+    const tipWidth = hoverTooltip.offsetWidth || 96;
+    const nearRightEdge = e.clientX + 24 + tipWidth > window.innerWidth;
+    hoverTooltip.style.transform = nearRightEdge
+      ? 'translate(calc(-100% - 16px), -50%)'
+      : 'translate(18px, -50%)';
+    hoverTooltip.style.left = `${e.clientX}px`;
+    hoverTooltip.style.top = `${Math.min(window.innerHeight - 24, Math.max(24, e.clientY))}px`;
     return;
   }
 
@@ -589,7 +603,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   } else if (id === 'FIREPLACE') {
     const level = livingRoom.cycleFireLevel();
     audioManager.setFireLevel(level);
-    audioManager.playSfx('chime');
+    audioManager.playSfx('fireplace');
     spawnSparkleBurst(new THREE.Vector3(0, 2.6, -15.5), 0xff9442, 36);
     triggerDialogue('FIREPLACE');
   } else if (id === 'GUN_WALL') {
@@ -672,6 +686,11 @@ btnBgmMute.addEventListener('click', () => {
 btnAmbientMute.addEventListener('click', () => {
   const muted = audioManager.toggleAmbientMute();
   btnAmbientMute.classList.toggle('active', !muted);
+});
+
+btnSfxMute.addEventListener('click', () => {
+  const muted = audioManager.toggleSfxMute();
+  btnSfxMute.classList.toggle('active', !muted);
 });
 
 document.querySelectorAll('.ornament-chip').forEach((btn) => {

@@ -420,9 +420,9 @@ body {
 }
 
 .dock-audio-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
 }
 
 .pill-btn {
@@ -459,21 +459,22 @@ body {
   box-shadow: 0 0 8px var(--hearth);
 }
 
-/* 悬停提示 */
+/* 悬停提示（纯透明微光悬浮） */
 .hover-tooltip {
   position: fixed;
   z-index: 20;
   pointer-events: none;
-  padding: 5px 12px;
-  border-radius: 8px;
-  background: rgba(14, 10, 14, 0.9);
-  border: 1px solid var(--gold);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
   color: var(--gold-bright);
   font-size: 12px;
-  letter-spacing: 0.04em;
-  transform: translate(-50%, -140%);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  transform: translate(18px, -50%);
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92), 0 0 14px rgba(0, 0, 0, 0.72);
 }
 
 /* 底部居中电影字幕条 */

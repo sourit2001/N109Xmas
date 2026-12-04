@@ -89,9 +89,9 @@ export class HeroChristmasTree {
 
   _preloadOrnamentMaterials() {
     const sources = {
-      ruby_orb: '/textures/ornament_ruby_raw.jpg',
-      gold_gear: '/textures/ornament_gear_raw.jpg',
-      mini_gift: '/textures/ornament_gift_raw.jpg',
+      ruby_orb: 'textures/ornament_ruby_raw.jpg',
+      gold_gear: 'textures/ornament_gear_raw.jpg',
+      mini_gift: 'textures/ornament_gift_raw.jpg',
     };
 
     const materials = {};
@@ -191,7 +191,7 @@ export class HeroChristmasTree {
     );
     giftHit.position.y = 0.32;
     giftHit.userData.interactiveId = 'GIFT_BOX';
-    giftHit.userData.label = '丝绒圣诞礼物堆 · 点击拆开惊喜';
+    giftHit.userData.label = '礼盒 · 拆礼物';
     this.giftHitProxy = giftHit;
     this.giftGroup.add(giftHit);
     this.group.add(this.giftGroup);
@@ -761,15 +761,118 @@ export class HeroChristmasTree {
     this.hitProxy = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ visible: false }));
     this.hitProxy.position.y = this.height * 0.5;
     this.hitProxy.userData.interactiveId = 'CHRISTMAS_TREE';
-    this.hitProxy.userData.label = '微尘光韵圣诞树 · 悬停拨动星尘 / 点击挂饰';
+    this.hitProxy.userData.label = '圣诞树 · 挂饰';
     this.group.add(this.hitProxy);
   }
 
   _createLuxuryOrnament(type) {
-    const mat = this._ornamentMaterials[type] ?? this._ornamentMaterials.ruby_orb;
-    const pendant = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), mat);
-    pendant.rotation.order = 'YXZ';
-    return pendant;
+    if (type === 'mini_gift') {
+      const mat = this._ornamentMaterials.mini_gift;
+      const pendant = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), mat);
+      pendant.rotation.order = 'YXZ';
+      return pendant;
+    }
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xf4cf84,
+      emissive: 0x3a2408,
+      emissiveIntensity: 0.45,
+      metalness: 0.94,
+      roughness: 0.16,
+    });
+    const rubyMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc90a2b,
+      emissive: 0x620518,
+      emissiveIntensity: 0.55,
+      metalness: 0.12,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      flatShading: true,
+    });
+    const diamondMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8ee,
+      emissive: 0xffe6c4,
+      emissiveIntensity: 0.75,
+      metalness: 0.6,
+      roughness: 0.08,
+      flatShading: true,
+    });
+
+    const group = new THREE.Group();
+    group.userData.is3D = true;
+
+    if (type === 'gold_gear') {
+      // 3D 镂空香槟金机械星轮挂饰（瑞士陀飞轮表芯质感 + 鸽血红宝石轴心）
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 12, 36), goldMat);
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.015, 10, 28), goldMat);
+      group.add(outerRing, innerRing);
+
+      // 12 枚精密立体外齿
+      const toothGeo = new THREE.BoxGeometry(0.036, 0.052, 0.03);
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * Math.PI * 2;
+        const tooth = new THREE.Mesh(toothGeo, goldMat);
+        tooth.position.set(Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0);
+        tooth.rotation.z = a - Math.PI / 2;
+        group.add(tooth);
+      }
+
+      // 6 道纤细对称金辐条
+      const spokeGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.4, 8);
+      for (let i = 0; i < 3; i += 1) {
+        const spoke = new THREE.Mesh(spokeGeo, goldMat);
+        spoke.rotation.z = (i / 3) * Math.PI;
+        group.add(spoke);
+      }
+
+      // 中央切割鸽血红宝石轴心
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), rubyMat);
+      core.scale.set(1, 1, 0.65);
+      group.add(core);
+
+      // 顶部金挂环
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 8, 20), goldMat);
+      bail.position.y = 0.29;
+      group.add(bail);
+      return group;
+    }
+
+    // ruby_orb: 3D 切割鸽血红宝石星环吊坠（主石 + 香槟金光环 + 四爪白钻 + 水滴小坠）
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), rubyMat);
+    gem.scale.set(0.84, 1.28, 0.68);
+    group.add(gem);
+
+    // 环绕主石的纤细香槟金光环
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.013, 10, 36), goldMat);
+    halo.scale.set(0.86, 1.12, 1);
+    group.add(halo);
+
+    // 4 颗微镶高光白钻星芒点缀
+    const dGeo = new THREE.OctahedronGeometry(0.032, 0);
+    [
+      [0, 0.25, 0],
+      [0.195, 0, 0],
+      [-0.195, 0, 0],
+      [0, -0.25, 0],
+    ].forEach(([x, y, z]) => {
+      const d = new THREE.Mesh(dGeo, diamondMat);
+      d.position.set(x, y, z);
+      group.add(d);
+    });
+
+    // 底部纤巧红宝石水滴小坠
+    const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), rubyMat);
+    drop.scale.set(0.72, 1.35, 0.72);
+    drop.position.y = -0.33;
+    group.add(drop);
+
+    // 顶部精致金吊环
+    const bail = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 20), goldMat);
+    bail.position.y = 0.31;
+    group.add(bail);
+
+    return group;
   }
 
   setHoverPoint(worldPoint) {
@@ -951,7 +1054,13 @@ export class HeroChristmasTree {
       slot.node.position.lerpVectors(slot.treePos, slot.chaosPos, this.currentMorph);
       if (slot.occupied && slot.node.children.length > 0) {
         const ornament = slot.node.children[0];
-        if (camera) {
+        if (ornament.userData.is3D) {
+          ornament.rotation.set(
+            Math.sin(elapsed * 1.4 + slot.phase) * 0.08,
+            elapsed * 0.85 + slot.phase,
+            Math.sin(elapsed * 1.8 + slot.phase) * 0.09,
+          );
+        } else if (camera) {
           const slotWorld = new THREE.Vector3();
           slot.node.getWorldPosition(slotWorld);
           const dx = camera.position.x - slotWorld.x;

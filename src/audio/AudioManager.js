@@ -16,6 +16,7 @@ export class AudioManager {
 
     this.bgmMuted = false;
     this.ambientMuted = false;
+    this.sfxMuted = false;
     this.fireLevel = 2; // 1: 低火, 2: 中火, 3: 旺火
     this.isDucking = false;
 
@@ -80,7 +81,7 @@ export class AudioManager {
   async _preloadCrowBuffer() {
     if (!this.ctx || this.crowBuffer) return;
     try {
-      const res = await fetch('/audio/sfx/crow_caw.mp3');
+      const res = await fetch('audio/sfx/crow_caw.mp3');
       if (!res.ok) return;
       const arr = await res.arrayBuffer();
       this.crowBuffer = await this.ctx.decodeAudioData(arr);
@@ -244,6 +245,11 @@ export class AudioManager {
     return this.ambientMuted;
   }
 
+  toggleSfxMute() {
+    this.sfxMuted = !this.sfxMuted;
+    return this.sfxMuted;
+  }
+
   /**
    * 播放角色语音，自动执行 15% Audio Ducking，并在缺失音频文件时平滑回退到 durationFallback
    * @param {object} lineConfig - 来自 voiceLines.js 的单条台词配置
@@ -329,7 +335,7 @@ export class AudioManager {
    * 精致的交互音效（挂饰叮当声 / 乌鸦轻鸣 / 相机快门）
    */
   playSfx(kind = 'chime') {
-    if (!this.ctx) return;
+    if (!this.ctx || this.sfxMuted) return;
     try {
       const now = this.ctx.currentTime;
       if (kind === 'chime') {
@@ -358,7 +364,7 @@ export class AudioManager {
           src.start(now);
           return;
         }
-        const crowAudio = new Audio('/audio/sfx/crow_caw.mp3');
+        const crowAudio = new Audio('audio/sfx/crow_caw.mp3');
         crowAudio.volume = 0.85;
         crowAudio.play().catch(() => {
           this._preloadCrowBuffer();
@@ -396,50 +402,255 @@ export class AudioManager {
           osc.stop(now + 0.65 + i * 0.05);
         });
       } else if (kind === 'lighting') {
-        // 圣诞树自下而上点亮仪式：2.5 八度升腾竖琴星光琶音 + 树顶璀璨和弦
-        const scale = [
-          261.63, 329.63, 392.0, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98,
+        // 圣诞树魔法点亮仪式：魔法星光气流 + Lydian 梦幻竖琴流光琶音 + 星尘闪烁 + 树顶璀璨魔法和弦
+        const master = this.ctx.createGain();
+        master.gain.setValueAtTime(0.88, now);
+        master.connect(this.ctx.destination);
+
+        // 轻量立体声魔法回声（营造冬夜大厅的梦幻空间余韵）
+        const delayL = this.ctx.createDelay(1.0);
+        const delayR = this.ctx.createDelay(1.0);
+        delayL.delayTime.value = 0.21;
+        delayR.delayTime.value = 0.31;
+        const fbL = this.ctx.createGain();
+        const fbR = this.ctx.createGain();
+        fbL.gain.value = 0.36;
+        fbR.gain.value = 0.34;
+        const echoFilter = this.ctx.createBiquadFilter();
+        echoFilter.type = 'lowpass';
+        echoFilter.frequency.value = 3400;
+        const wetGain = this.ctx.createGain();
+        wetGain.gain.value = 0.38;
+
+        const panL = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+        const panR = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+        if (panL && panR) {
+          panL.pan.value = -0.55;
+          panR.pan.value = 0.55;
+          delayL.connect(fbL);
+          fbL.connect(delayR);
+          delayR.connect(fbR);
+          fbR.connect(echoFilter);
+          echoFilter.connect(delayL);
+          delayL.connect(panL);
+          delayR.connect(panR);
+          panL.connect(wetGain);
+          panR.connect(wetGain);
+        } else {
+          delayL.connect(fbL);
+          fbL.connect(echoFilter);
+          echoFilter.connect(delayL);
+          delayL.connect(wetGain);
+        }
+        wetGain.connect(master);
+
+        // Layer 1: 魔法流光升腾气流（丝滑扫频星尘风，0s -> 3.6s）
+        const swellDur = 3.7;
+        const swellBuf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * swellDur), this.ctx.sampleRate);
+        const swellData = swellBuf.getChannelData(0);
+        for (let i = 0; i < swellData.length; i += 1) {
+          swellData[i] = Math.random() * 2 - 1;
+        }
+        const swellSrc = this.ctx.createBufferSource();
+        swellSrc.buffer = swellBuf;
+        const swellFilter = this.ctx.createBiquadFilter();
+        swellFilter.type = 'bandpass';
+        swellFilter.Q.value = 3.2;
+        swellFilter.frequency.setValueAtTime(340, now);
+        swellFilter.frequency.exponentialRampToValueAtTime(2800, now + 3.35);
+        const swellGain = this.ctx.createGain();
+        swellGain.gain.setValueAtTime(0.0001, now);
+        swellGain.gain.linearRampToValueAtTime(0.045, now + 1.4);
+        swellGain.gain.linearRampToValueAtTime(0.085, now + 3.25);
+        swellGain.gain.exponentialRampToValueAtTime(0.0001, now + swellDur);
+        swellSrc.connect(swellFilter);
+        swellFilter.connect(swellGain);
+        swellGain.connect(master);
+        swellGain.connect(delayL);
+        swellSrc.start(now);
+
+        // 辅助函数：晶莹魔法水晶琴/竖琴单音
+        const playMagicNote = (freq, startAt, dur, vol, panVal = 0, bellMix = 0.14) => {
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const oscBell = this.ctx.createOscillator();
+          const env = this.ctx.createGain();
+          const g2 = this.ctx.createGain();
+          const gBell = this.ctx.createGain();
+
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, startAt);
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 2, startAt);
+          osc2.detune.value = 3.5;
+          g2.gain.value = 0.28;
+
+          // 轻灵金属钟琴泛音（增加魔法闪烁质感）
+          oscBell.type = 'sine';
+          oscBell.frequency.setValueAtTime(freq * 3, startAt);
+          gBell.gain.setValueAtTime(bellMix, startAt);
+          gBell.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.min(0.45, dur * 0.45));
+
+          env.gain.setValueAtTime(0.0001, startAt);
+          env.gain.linearRampToValueAtTime(vol, startAt + 0.018);
+          env.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+
+          osc1.connect(env);
+          osc2.connect(g2);
+          g2.connect(env);
+          oscBell.connect(gBell);
+          gBell.connect(env);
+
+          if (this.ctx.createStereoPanner) {
+            const p = this.ctx.createStereoPanner();
+            p.pan.value = panVal;
+            env.connect(p);
+            p.connect(master);
+          } else {
+            env.connect(master);
+          }
+          env.connect(delayL);
+
+          osc1.start(startAt);
+          osc2.start(startAt);
+          oscBell.start(startAt);
+          osc1.stop(startAt + dur + 0.05);
+          osc2.stop(startAt + dur + 0.05);
+          oscBell.stop(startAt + dur + 0.05);
+        };
+
+        // Layer 2: C Lydian 梦幻魔法流光琶音（含 #F 增四度奇幻色彩，略微加速攀升至树顶）
+        const lydianClimb = [
+          261.63, // C4
+          293.66, // D4
+          329.63, // E4
+          369.99, // F#4
+          392.0,  // G4
+          493.88, // B4
+          523.25, // C5
+          587.33, // D5
+          659.25, // E5
+          739.99, // F#5
+          783.99, // G5
+          987.77, // B5
+          1046.5, // C6
+          1318.51, // E6
+          1479.98, // F#6
+          1567.98, // G6
         ];
-        scale.forEach((freq, i) => {
-          const t0 = now + i * 0.27;
-          const osc = this.ctx.createOscillator();
-          const over = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          const overGain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, t0);
-          over.type = 'triangle';
-          over.frequency.setValueAtTime(freq * 2, t0);
-          overGain.gain.value = 0.22;
-
-          gain.gain.setValueAtTime(0.0001, t0);
-          gain.gain.linearRampToValueAtTime(0.075, t0 + 0.025);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.05);
-
-          osc.connect(gain);
-          over.connect(overGain);
-          overGain.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(t0);
-          over.start(t0);
-          osc.stop(t0 + 1.1);
-          over.stop(t0 + 1.1);
+        let cursor = now + 0.05;
+        lydianClimb.forEach((freq, i) => {
+          const progress = i / (lydianClimb.length - 1);
+          const step = 0.24 - progress * 0.11; // 从舒缓渐趋轻盈流淌
+          const pan = Math.sin(i * 1.15) * 0.45;
+          playMagicNote(freq, cursor, 1.25 + progress * 0.45, 0.052 + progress * 0.015, pan, 0.16);
+          cursor += step;
         });
 
-        // 3.45s 树顶星芒点亮刹那：璀璨高音三和弦
-        const finaleTime = now + 3.35;
-        [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((freq) => {
-          const osc = this.ctx.createOscillator();
+        // Layer 3: 魔法星尘微粒（攀升期零星闪烁 + 树顶亮起时仙尘洒满）
+        const sparkleFreqs = [2093.0, 2349.32, 2637.02, 2959.96, 3135.96, 3951.07, 4186.01];
+        for (let i = 0; i < 12; i += 1) {
+          const tSpark = now + 0.55 + i * 0.22 + (Math.random() * 0.08 - 0.04);
+          const f = sparkleFreqs[Math.floor(Math.random() * sparkleFreqs.length)];
+          playMagicNote(f, tSpark, 0.42, 0.016, Math.random() * 1.2 - 0.6, 0.08);
+        }
+
+        // Layer 4: 3.35s 树顶星芒魔法绽放（Cmaj9#11 温暖光环和弦 + 璀璨星尘瀑布）
+        const finaleTime = now + 3.32;
+        const padChord = [261.63, 392.0, 493.88, 587.33, 739.99, 1046.5];
+        padChord.forEach((freq, idx) => {
+          const oscA = this.ctx.createOscillator();
+          const oscB = this.ctx.createOscillator();
           const g = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, finaleTime);
+          oscA.type = 'sine';
+          oscB.type = 'triangle';
+          oscA.frequency.setValueAtTime(freq, finaleTime);
+          oscB.frequency.setValueAtTime(freq, finaleTime);
+          oscB.detune.value = idx % 2 === 0 ? 5 : -5;
+
+          const lpf = this.ctx.createBiquadFilter();
+          lpf.type = 'lowpass';
+          lpf.frequency.setValueAtTime(2200, finaleTime);
+          lpf.frequency.exponentialRampToValueAtTime(900, finaleTime + 2.6);
+
           g.gain.setValueAtTime(0.0001, finaleTime);
-          g.gain.linearRampToValueAtTime(0.055, finaleTime + 0.04);
-          g.gain.exponentialRampToValueAtTime(0.0001, finaleTime + 1.8);
-          osc.connect(g);
-          g.connect(this.ctx.destination);
-          osc.start(finaleTime);
-          osc.stop(finaleTime + 1.85);
+          g.gain.linearRampToValueAtTime(0.036, finaleTime + 0.14);
+          g.gain.exponentialRampToValueAtTime(0.0001, finaleTime + 2.8);
+
+          oscA.connect(lpf);
+          oscB.connect(lpf);
+          lpf.connect(g);
+          g.connect(master);
+          g.connect(delayL);
+          oscA.start(finaleTime);
+          oscB.start(finaleTime);
+          oscA.stop(finaleTime + 2.9);
+          oscB.stop(finaleTime + 2.9);
+        });
+
+        // 树顶点亮瞬间洒开的 10 颗晶莹星尘
+        for (let i = 0; i < 10; i += 1) {
+          const tBurst = finaleTime + 0.02 + i * 0.075 + Math.random() * 0.03;
+          const f = sparkleFreqs[(i + Math.floor(Math.random() * 3)) % sparkleFreqs.length];
+          playMagicNote(f, tBurst, 0.75, 0.026 * (1 - i * 0.06), Math.random() * 1.4 - 0.7, 0.12);
+        }
+      } else if (kind === 'fireplace') {
+        // 点击壁炉拨旺炉火：温暖火焰呼啸燃起 + 几声清脆干柴噼啪火花
+        const sr = this.ctx.sampleRate;
+        const dur = 1.15;
+        const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.06 * w) / 1.06;
+          data[i] = w * 0.45 + last * 1.4;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+
+        // 火焰呼地燃起的带通扫频
+        const bpf = this.ctx.createBiquadFilter();
+        bpf.type = 'bandpass';
+        bpf.Q.value = 0.85;
+        bpf.frequency.setValueAtTime(220, now);
+        bpf.frequency.exponentialRampToValueAtTime(760, now + 0.24);
+        bpf.frequency.exponentialRampToValueAtTime(300, now + dur);
+
+        const whooshGain = this.ctx.createGain();
+        whooshGain.gain.setValueAtTime(0.0001, now);
+        whooshGain.gain.linearRampToValueAtTime(0.42, now + 0.16);
+        whooshGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(bpf);
+        bpf.connect(whooshGain);
+        whooshGain.connect(this.ctx.destination);
+        src.start(now);
+
+        // 伴随 4 声清脆干柴火星噼啪
+        [0.08, 0.21, 0.34, 0.56].forEach((offset, idx) => {
+          const popLen = Math.floor(sr * 0.028);
+          const popBuf = this.ctx.createBuffer(1, popLen, sr);
+          const pd = popBuf.getChannelData(0);
+          for (let i = 0; i < popLen; i += 1) {
+            pd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.0042));
+          }
+          const popSrc = this.ctx.createBufferSource();
+          popSrc.buffer = popBuf;
+
+          const popFilter = this.ctx.createBiquadFilter();
+          popFilter.type = 'bandpass';
+          popFilter.frequency.value = 2200 + idx * 550 + Math.random() * 600;
+          popFilter.Q.value = 1.5;
+
+          const pg = this.ctx.createGain();
+          pg.gain.setValueAtTime(0.24 - idx * 0.03, now + offset);
+          pg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.025);
+
+          popSrc.connect(popFilter);
+          popFilter.connect(pg);
+          pg.connect(this.ctx.destination);
+          popSrc.start(now + offset);
         });
       } else if (kind === 'shutter') {
         const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.07, this.ctx.sampleRate);
@@ -467,47 +678,154 @@ export class AudioManager {
   _startSynthFireplace() {
     if (!this.ctx || !this.fireplaceGain || this.synthFireplaceNode) return;
     try {
-      const len = this.ctx.sampleRate * 3;
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const out = buf.getChannelData(0);
-      let last = 0;
-      for (let i = 0; i < len; i += 1) {
-        const w = Math.random() * 2 - 1;
-        last = (last + 0.02 * w) / 1.02;
-        out[i] = last * 2.6;
+      // 1. 生成 8 秒无缝循环立体声粉红+布朗混合白噪音（自然温暖炉火基底）
+      const sr = this.ctx.sampleRate;
+      const len = sr * 8;
+      const buf = this.ctx.createBuffer(2, len, sr);
+      const fadeSamples = Math.floor(sr * 0.5);
+
+      for (let ch = 0; ch < 2; ch += 1) {
+        const out = buf.getChannelData(ch);
+        let b0 = 0;
+        let b1 = 0;
+        let b2 = 0;
+        let b3 = 0;
+        let b4 = 0;
+        let b5 = 0;
+        let b6 = 0;
+        let brown = 0;
+
+        for (let i = 0; i < len; i += 1) {
+          const white = Math.random() * 2 - 1;
+          // Paul Kellet 粉红噪声滤波器
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.969 * b2 + white * 0.153852;
+          b3 = 0.8665 * b3 + white * 0.3104856;
+          b4 = 0.55 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.016898;
+          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+          b6 = white * 0.115926;
+
+          // 柔和布朗低频 + 清晰粉红噪声基底
+          brown = (brown + 0.022 * white) / 1.022;
+          out[i] = Math.max(-0.95, Math.min(0.95, pink * 1.45 + brown * 2.2));
+        }
+
+        // 首尾 0.5s 交叉淡化，确保无缝循环
+        for (let i = 0; i < fadeSamples; i += 1) {
+          const t = i / fadeSamples;
+          const tailIdx = len - fadeSamples + i;
+          out[tailIdx] = out[tailIdx] * (1 - t) + out[i] * t;
+        }
       }
+
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
 
-      const lpf = this.ctx.createBiquadFilter();
-      lpf.type = 'lowpass';
-      lpf.frequency.value = 250;
+      // 通道 A：低频温暖炉火呼呼气流（Cozy Hearth Rumble）
+      const rumbleLpf = this.ctx.createBiquadFilter();
+      rumbleLpf.type = 'lowpass';
+      rumbleLpf.frequency.value = 320;
+      rumbleLpf.Q.value = 0.65;
 
-      const bed = this.ctx.createGain();
-      bed.gain.value = 0.32;
+      const rumbleGain = this.ctx.createGain();
+      rumbleGain.gain.value = 0.78;
 
-      src.connect(lpf);
-      lpf.connect(bed);
-      bed.connect(this.fireplaceGain);
+      // 通道 B：中频清晰火焰燃烧沙沙白噪音（Realistic Flame Roar / White Noise）
+      const flameBpf = this.ctx.createBiquadFilter();
+      flameBpf.type = 'bandpass';
+      flameBpf.frequency.value = 960;
+      flameBpf.Q.value = 0.65;
+
+      const flameGain = this.ctx.createGain();
+      flameGain.gain.value = 0.36;
+
+      // 缓慢双 LFO 呼吸调制，模拟炉火自然跃动与呼啸起伏
+      const lfoRumble = this.ctx.createOscillator();
+      lfoRumble.type = 'sine';
+      lfoRumble.frequency.value = 0.26;
+      const lfoRumbleDepth = this.ctx.createGain();
+      lfoRumbleDepth.gain.value = 85;
+      lfoRumble.connect(lfoRumbleDepth);
+      lfoRumbleDepth.connect(rumbleLpf.frequency);
+      lfoRumble.start();
+
+      const lfoFlame = this.ctx.createOscillator();
+      lfoFlame.type = 'sine';
+      lfoFlame.frequency.value = 0.43;
+      const lfoFlameDepth = this.ctx.createGain();
+      lfoFlameDepth.gain.value = 0.11;
+      lfoFlame.connect(lfoFlameDepth);
+      lfoFlameDepth.connect(flameGain.gain);
+      lfoFlame.start();
+
+      src.connect(rumbleLpf);
+      rumbleLpf.connect(rumbleGain);
+      rumbleGain.connect(this.fireplaceGain);
+
+      src.connect(flameBpf);
+      flameBpf.connect(flameGain);
+      flameGain.connect(this.fireplaceGain);
+
       src.start();
       this.synthFireplaceNode = src;
 
-      this.synthCrackleTimer = setInterval(() => {
-        if (!this.ctx || !this.fireplaceGain || this.ambientMuted || Math.random() > 0.45) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1400 + Math.random() * 1600, now);
-        osc.frequency.exponentialRampToValueAtTime(260, now + 0.03);
-        g.gain.setValueAtTime(0.05, now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-        osc.connect(g);
-        g.connect(this.fireplaceGain);
-        osc.start(now);
-        osc.stop(now + 0.04);
-      }, 620);
+      // 通道 C：真实干柴火花微爆裂脉冲（纯白噪双频段瞬态，温暖清晰、毫无电子味）
+      const crackleBufLen = Math.floor(sr * 0.036);
+      const crackleBuf = this.ctx.createBuffer(1, crackleBufLen, sr);
+      const crackleData = crackleBuf.getChannelData(0);
+      for (let i = 0; i < crackleBufLen; i += 1) {
+        const decay = Math.exp(-i / (sr * 0.0042));
+        crackleData[i] = (Math.random() * 2 - 1) * decay;
+      }
+
+      const scheduleCrackle = () => {
+        const nextDelayMs = 160 + Math.random() * 680;
+        this.synthCrackleTimer = setTimeout(() => {
+          if (this.ctx && this.fireplaceGain && !this.ambientMuted) {
+            const now = this.ctx.currentTime;
+            const burstCount = Math.random() < 0.35 ? (Math.random() < 0.4 ? 3 : 2) : 1;
+            for (let b = 0; b < burstCount; b += 1) {
+              const offset = b * (0.015 + Math.random() * 0.045);
+              const popSrc = this.ctx.createBufferSource();
+              popSrc.buffer = crackleBuf;
+
+              // 一半偏清脆火花（2400-5200Hz），一半偏温暖木柴微裂（600-1400Hz）
+              const isSpark = Math.random() > 0.38;
+              const bpf = this.ctx.createBiquadFilter();
+              bpf.type = 'bandpass';
+              bpf.frequency.value = isSpark
+                ? 2400 + Math.random() * 2800
+                : 620 + Math.random() * 820;
+              bpf.Q.value = isSpark ? 1.5 + Math.random() * 1.4 : 1.0 + Math.random() * 0.8;
+
+              const g = this.ctx.createGain();
+              const amp = isSpark
+                ? 0.11 + Math.random() * 0.15
+                : 0.14 + Math.random() * 0.14;
+              g.gain.setValueAtTime(amp, now + offset);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.026);
+
+              popSrc.connect(bpf);
+              bpf.connect(g);
+              if (this.ctx.createStereoPanner) {
+                const pan = this.ctx.createStereoPanner();
+                pan.pan.value = Math.random() * 0.8 - 0.4;
+                g.connect(pan);
+                pan.connect(this.fireplaceGain);
+              } else {
+                g.connect(this.fireplaceGain);
+              }
+              popSrc.start(now + offset);
+            }
+          }
+          scheduleCrackle();
+        }, nextDelayMs);
+      };
+
+      scheduleCrackle();
     } catch {
       // ignore
     }

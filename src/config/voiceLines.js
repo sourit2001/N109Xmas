@@ -12,13 +12,13 @@
 export const AMBIENT_AUDIO_CONFIG = {
   bgm: {
     // [替换为你的圣诞爵士 BGM 路径]
-    path: '/audio/bgm_christmas_jazz.mp3',
+    path: 'audio/bgm_christmas_jazz.mp3',
     baseVolume: 0.42,
   },
   fireplace: {
     // [替换为你的壁炉柴火白噪音路径]
-    path: '/audio/fireplace_loop.mp3',
-    baseVolume: 0.55,
+    path: 'audio/fireplace_loop.mp3',
+    baseVolume: 0.68,
   },
 };
 
@@ -29,7 +29,7 @@ export const VOICE_LINES = {
       id: 'welcome_01',
       speaker: '秦彻',
       text: '“外面雪下得这么急，还以为小狸花要迷路了。进来烤烤火——这棵树，留给你来折腾。”',
-      audioPath: '/audio/voice/sylus_welcome_01.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_welcome_01.mp3', // [替换为实际语音文件]
       affectionDelta: 3,
       durationFallback: 5200,
     },
@@ -41,7 +41,7 @@ export const VOICE_LINES = {
       id: 'tree_01',
       speaker: '秦彻',
       text: '“红宝石配深墨绿……眼光不错。看来这间冷清的客厅，终于有了点过节的样子。”',
-      audioPath: '/audio/voice/sylus_tree_01.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_tree_01.mp3', // [替换为实际语音文件]
       affectionDelta: 4,
       durationFallback: 4800,
     },
@@ -49,7 +49,7 @@ export const VOICE_LINES = {
       id: 'tree_02',
       speaker: '秦彻',
       text: '“挂这么高，够不着就直说。过来，我托你一把——或者我替你挂。”',
-      audioPath: '/audio/voice/sylus_tree_02.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_tree_02.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4600,
     },
@@ -57,7 +57,7 @@ export const VOICE_LINES = {
       id: 'tree_03',
       speaker: '秦彻',
       text: '“暗金齿轮和红宝石星芒？哼，你倒是把我的喜好摸得一清二楚。”',
-      audioPath: '/audio/voice/sylus_tree_03.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_tree_03.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4500,
     },
@@ -68,7 +68,7 @@ export const VOICE_LINES = {
       id: 'tree_full_01',
       speaker: '秦彻',
       text: '“十五个挂点全满了。退后两步看看你的杰作——今年平安夜，你是这间屋子唯一的设计师。”',
-      audioPath: '/audio/voice/sylus_tree_full.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_tree_full.mp3', // [替换为实际语音文件]
       affectionDelta: 8,
       durationFallback: 5400,
     },
@@ -80,7 +80,7 @@ export const VOICE_LINES = {
       id: 'lighting_01',
       speaker: '秦彻',
       text: '“看好了，从树底升起的每一道星光，都是今晚为你点亮的平安夜。”',
-      audioPath: '/audio/voice/sylus_lighting_01.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_lighting_01.mp3', // [替换为实际语音文件]
       affectionDelta: 6,
       durationFallback: 5400,
     },
@@ -92,7 +92,7 @@ export const VOICE_LINES = {
       id: 'tree_scatter_01',
       speaker: '秦彻',
       text: '“把整棵树拆成漫天星河？嗯……比规规矩矩摆在角落里，确实更有你的风格。”',
-      audioPath: '/audio/voice/sylus_tree_scatter.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_tree_scatter.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4800,
     },
@@ -103,7 +103,7 @@ export const VOICE_LINES = {
       id: 'tree_assemble_01',
       speaker: '秦彻',
       text: '“星辰归位。看来今晚的愿望，又要重新落回这棵树上了。”',
-      audioPath: '/audio/voice/sylus_tree_assemble.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_tree_assemble.mp3', // [替换为实际语音文件]
       affectionDelta: 4,
       durationFallback: 4400,
     },
@@ -115,7 +115,7 @@ export const VOICE_LINES = {
       id: 'raven_01',
       speaker: '梅菲斯特 · 秦彻',
       text: '“嘎——！”梅菲斯特抖了抖黑羽，猩红的眼瞳盯着你。秦彻低笑：“别惯着它，它昨天才顺走我一枚袖扣。”',
-      audioPath: '/audio/voice/mephisto_01.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/mephisto_01.mp3', // [替换为实际语音文件]
       affectionDelta: 4,
       durationFallback: 5200,
     },
@@ -123,7 +123,7 @@ export const VOICE_LINES = {
       id: 'raven_02',
       speaker: '秦彻',
       text: '“哟，连梅菲斯特都肯让你摸头了？看来在它心里，你的顺位已经排到我前面去了。”',
-      audioPath: '/audio/voice/mephisto_02.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/mephisto_02.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4900,
     },
@@ -135,23 +135,39 @@ export const VOICE_LINES = {
       id: 'gift_01',
       speaker: '秦彻',
       text: '“丝绒盒里没有定时机关，放心拆吧。这颗鸽血红宝石算我盖的印记，以后走到哪儿都算我罩着。”',
-      audioPath: '/audio/voice/sylus_gift_01.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_gift_01.mp3', // [替换为实际语音文件]
       affectionDelta: 7,
       durationFallback: 5800,
     },
     {
       id: 'gift_02',
       speaker: '秦彻',
-      text: '“喜欢吗？如果还不够，今晚 N109 区所有亮着灯的橱窗，你都可以随便挑。”',
-      audioPath: '/audio/voice/sylus_gift_02.mp3', // [替换为实际语音文件]
+      text: '“这瓶陈年红酒藏了很久，正好留到平安夜开封。今晚不许早退，陪我喝完。”',
+      audioPath: 'audio/voice/sylus_gift_02.mp3', // [替换为实际语音文件]
       affectionDelta: 6,
-      durationFallback: 5000,
+      durationFallback: 5200,
     },
     {
       id: 'gift_03',
       speaker: '秦彻',
-      text: '“这瓶陈年威士忌藏了很久，正好留到平安夜开封。今晚不许早退，陪我喝完。”',
-      audioPath: '/audio/voice/sylus_gift_03.mp3', // [替换为实际语音文件]
+      text: '“防身用的，顺手替你系了条红丝带。拿稳了——在 N109 区，没人敢让你受委屈。”',
+      audioPath: 'audio/voice/sylus_gift_03.mp3', // [替换为实际语音文件]
+      affectionDelta: 7,
+      durationFallback: 5200,
+    },
+    {
+      id: 'gift_04',
+      speaker: '秦彻',
+      text: '“特调的雪松与红酒玫瑰尾调，很衬你。喷上它，整个平安夜都染上属于我们的味道。”',
+      audioPath: 'audio/voice/sylus_gift_04.mp3', // [替换为实际语音文件]
+      affectionDelta: 6,
+      durationFallback: 5200,
+    },
+    {
+      id: 'gift_05',
+      speaker: '秦彻',
+      text: '“梅菲斯特可没少吃这枚胸针的醋。戴在领口，就像我一直在你身边看着你。”',
+      audioPath: 'audio/voice/sylus_gift_05.mp3', // [替换为实际语音文件]
       affectionDelta: 7,
       durationFallback: 5200,
     },
@@ -163,7 +179,7 @@ export const VOICE_LINES = {
       id: 'firework_01',
       speaker: '秦彻',
       text: '“连屋顶的烟花都点亮了？看够了记得回头——再漂亮的火光，也比不上你眼睛里映出来的这一刻。”',
-      audioPath: '/audio/voice/sylus_firework_01.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_firework_01.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 5000,
     },
@@ -171,7 +187,7 @@ export const VOICE_LINES = {
       id: 'firework_02',
       speaker: '秦彻',
       text: '“圣诞快乐，小狸花。今晚的雪、酒、烟花，还有这整间屋子的时间，都归你。”',
-      audioPath: '/audio/voice/sylus_firework_02.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_firework_02.mp3', // [替换为实际语音文件]
       affectionDelta: 6,
       durationFallback: 5000,
     },
@@ -183,7 +199,7 @@ export const VOICE_LINES = {
       id: 'mood_warm_01',
       speaker: '秦彻',
       text: '“炭火烧得正稳。手还凉不凉？伸过来，我替你捂一会儿。”',
-      audioPath: '/audio/voice/sylus_fire_mid.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_fire_mid.mp3', // [替换为实际语音文件]
       affectionDelta: 3,
       durationFallback: 4400,
     },
@@ -194,7 +210,7 @@ export const VOICE_LINES = {
       id: 'mood_midnight_01',
       speaker: '秦彻',
       text: '“把灯暗下来也好，零点钟声响起之前，这样安静的光影最适合说些悄悄话。”',
-      audioPath: '/audio/voice/sylus_fire_low.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_fire_low.mp3', // [替换为实际语音文件]
       affectionDelta: 4,
       durationFallback: 4600,
     },
@@ -206,7 +222,7 @@ export const VOICE_LINES = {
       id: 'gun_wall_01',
       speaker: '秦彻',
       text: '“把这面墙当成圣诞橱窗？眼光倒是挑剔——那把定制手枪上的红丝带，算是今晚特许你系的。”',
-      audioPath: '/audio/voice/sylus_gun_wall.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_gun_wall.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 5000,
     },
@@ -218,7 +234,7 @@ export const VOICE_LINES = {
       id: 'fireplace_01',
       speaker: '秦彻',
       text: '“火势再旺一点，这暖橘色的光映在你眼睛里，比酒杯里的威士忌还让人上头。”',
-      audioPath: '/audio/voice/sylus_fireplace.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_fireplace.mp3', // [替换为实际语音文件]
       affectionDelta: 4,
       durationFallback: 4800,
     },
@@ -230,7 +246,7 @@ export const VOICE_LINES = {
       id: 'east_lounge_01',
       speaker: '秦彻',
       text: '“黑胶唱片机就在旁边，想换哪首歌自己放上去——这整座顶层大厅，今晚只招待你。”',
-      audioPath: '/audio/voice/sylus_lounge.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_lounge.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 5200,
     },
@@ -242,41 +258,59 @@ export const VOICE_LINES = {
       id: 'custom_bgm_01',
       speaker: '秦彻',
       text: '“换上你自己挑的唱片了？嗯，旋律不错——今晚客厅的氛围，全听你的。”',
-      audioPath: '/audio/voice/sylus_custom_bgm.mp3', // [替换为实际语音文件]
+      audioPath: 'audio/voice/sylus_custom_bgm.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 5000,
     },
   ],
 };
 
-// 圣诞树下礼盒拆出的 3 款高奢 2D 珠宝藏品图鉴
+// 圣诞树下礼盒拆出的 5 款高奢 2D 藏品图鉴
 export const CHRISTMAS_GIFTS = [
   {
-    id: 'ruby_pendant',
-    tag: 'HIGH JEWELRY · 01 / 03',
-    title: '巴洛克鸽血红宝石吊坠',
-    image: '/textures/ornament_ruby_raw.jpg',
-    description: '高折射祖母绿切割鸽血红宝石主石，由巴洛克雕花古金托座环抱，只配得上今晚最耀眼的人。',
+    id: 'ruby_jewelry',
+    tag: 'HIGH JEWELRY · 01 / 05',
+    title: '鸽血红宝石高定钻饰套装',
+    image: 'textures/gifts/gift_jewelry.jpg',
+    description: '祖母绿切割鸽血红宝石主石配铂金叠戴长阶梯钻链与同款钻戒，静置于黑绒与白玫瑰之间，只配得上今晚最耀眼的人。',
     quote: '“盖了我的印记，以后走到哪儿都算我罩着。” —— 秦彻',
     voiceIndex: 0,
   },
   {
-    id: 'velvet_gift',
-    tag: 'NOIR ATELIER · 02 / 03',
-    title: '黑金丝绒秘藏礼盒',
-    image: '/textures/ornament_gift_raw.jpg',
-    description: '暗夜黑丝绒与酒红缎面拼接高定礼盒，系以香槟金缎带，藏着 N109 区只属于你的平安夜特权。',
-    quote: '“今晚 N109 区所有亮着灯的橱窗，你都可以随便挑。” —— 秦彻',
+    id: 'vintage_wine',
+    tag: 'PRIVATE CELLAR · 02 / 05',
+    title: 'N109 暗夜典藏红酒',
+    image: 'textures/gifts/gift_wine.jpg',
+    description: '哑光黑瓶身配烫金纹章与拉丝金封，倾入薄壁水晶杯中映出如红宝石般深邃的光泽，专留给平安夜的微醺时刻。',
+    quote: '“今晚不许早退，陪我把这瓶喝完。” —— 秦彻',
     voiceIndex: 1,
   },
   {
-    id: 'clockwork_ruby',
-    tag: 'N109 COLLECTOR · 03 / 03',
-    title: '暗金机械红宝石挂坠',
-    image: '/textures/ornament_gear_raw.jpg',
-    description: '精密镂空古金发条齿轮嵌以深邃红宝石心核，滴答流转间，把今晚零点的钟声永远留住。',
-    quote: '“今晚不许早退，这整间屋子的时间都归你。” —— 秦彻',
+    id: 'custom_pistol',
+    tag: 'BESPOKE ARMORY · 03 / 05',
+    title: '红宝石暗钛定制手枪',
+    image: 'textures/gifts/gift_pistol.jpg',
+    description: '缎面枪灰黑钛拉丝机身，握把中央镶嵌菱形鸽血红宝石徽记，缠绕一缕酒红丝缎，危险与偏爱皆归你掌控。',
+    quote: '“拿稳了——在 N109 区，没人敢让你受委屈。” —— 秦彻',
     voiceIndex: 2,
+  },
+  {
+    id: 'noir_perfume',
+    tag: 'HAUTE PARFUMERIE · 04 / 05',
+    title: '暗夜烟熏红水晶香水',
+    image: 'textures/gifts/gift_perfume.jpg',
+    description: '重工几何切割烟熏红水晶瓶身配拉丝黑金瓶盖，封存雪松、黑莓与微醺玫瑰的暗夜幽香，余韵克制而致命。',
+    quote: '“很衬你，喷上它，今晚就染上属于我们的味道。” —— 秦彻',
+    voiceIndex: 3,
+  },
+  {
+    id: 'feather_brooch',
+    tag: 'COUTURE BROOCH · 05 / 05',
+    title: '密钻红宝石羽毛胸针',
+    image: 'textures/gifts/gift_brooch.jpg',
+    description: '暗铑金与白金精雕修长乌鸦羽翼，羽丝密镶璀璨碎钻，羽心托起一颗水滴切割鸽血红宝石，锋芒与温柔并存。',
+    quote: '“戴在领口，就像我一直在你身边看着你。” —— 秦彻',
+    voiceIndex: 4,
   },
 ];
 

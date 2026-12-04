@@ -86,7 +86,7 @@ export class GothicLivingRoom {
     // 1. 北墙 (z = -S)：精雕黑大理石壁炉与红黑挂画
     const northWall = new THREE.Mesh(
       new THREE.PlaneGeometry(W, H),
-      this._loadWallMat('/textures/north_fireplace_wall.jpg'),
+      this._loadWallMat('textures/north_fireplace_wall.jpg'),
     );
     northWall.position.set(0, H / 2, -S);
     this.group.add(northWall);
@@ -94,27 +94,27 @@ export class GothicLivingRoom {
     // 2. 西墙 (x = -S)：博物馆级玻璃枪械展示墙与哥特雪窗
     const westWall = new THREE.Mesh(
       new THREE.PlaneGeometry(W, H),
-      this._loadWallMat('/textures/west_gun_wall.jpg'),
+      this._loadWallMat('textures/west_gun_wall.jpg'),
     );
     westWall.rotation.y = Math.PI / 2;
     westWall.position.set(-S, H / 2, 0);
-    this.registerInteractive(westWall, 'GUN_WALL', '枪械展示墙 · 点击触发语音');
+    this.registerInteractive(westWall, 'GUN_WALL', '枪械墙');
     this.group.add(westWall);
 
     // 3. 东墙 (x = +S)：巴洛克雕花黑皮沙发、威士忌茶几与暖光黑胶书柜
     const eastWall = new THREE.Mesh(
       new THREE.PlaneGeometry(W, H),
-      this._loadWallMat('/textures/east_lounge_wall.jpg'),
+      this._loadWallMat('textures/east_lounge_wall.jpg'),
     );
     eastWall.rotation.y = -Math.PI / 2;
     eastWall.position.set(S, H / 2, 0);
-    this.registerInteractive(eastWall, 'EAST_LOUNGE', '黑胶唱片与巴洛克沙发 · 点击自选 BGM');
+    this.registerInteractive(eastWall, 'EAST_LOUNGE', '黑胶唱片机');
     this.group.add(eastWall);
 
     // 4. 南墙 (z = +S)：三连落地哥特雪夜观景窗与酒红丝绒垂帘
     const southWall = new THREE.Mesh(
       new THREE.PlaneGeometry(W, H),
-      this._loadWallMat('/textures/south_snow_window.jpg'),
+      this._loadWallMat('textures/south_snow_window.jpg'),
     );
     southWall.rotation.y = Math.PI;
     southWall.position.set(0, H / 2, S);
@@ -276,7 +276,7 @@ export class GothicLivingRoom {
       new THREE.MeshBasicMaterial({ visible: false }),
     );
     fireHit.position.set(0, 3.1, -S + 0.3);
-    this.registerInteractive(fireHit, 'FIREPLACE', '真火壁炉 · 点击切换火势与听语音');
+    this.registerInteractive(fireHit, 'FIREPLACE', '壁炉 · 调火势');
     this.group.add(fireHit);
   }
 
