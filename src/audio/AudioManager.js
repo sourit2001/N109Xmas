@@ -1,0 +1,404 @@
+import { AMBIENT_AUDIO_CONFIG } from '../config/voiceLines.js';
+
+/**
+ * AudioManager — 音频与语音解耦管理器
+ *
+ * 核心能力：
+ * 1. 首次点击屏幕解锁浏览器 AudioContext，启动 BGM 与壁炉柴火白噪音循环。
+ *    （若 public/audio/*.mp3 尚未放入，自动启用内置 Web Audio 柔和合成音作为无缝降级）
+ * 2. Audio Ducking（语音闪避）：角色语音播放时，平滑将 BGM 与壁炉音量压低至 15%，结束后平滑恢复。
+ * 3. 缺省容错机制：语音文件不存在或解码失败时绝不报错中断，自动按 durationFallback 维持字幕与闪避时长。
+ */
+export class AudioManager {
+  constructor() {
+    this.ctx = null;
+    this.isUnlocked = false;
+
+    this.bgmMuted = false;
+    this.ambientMuted = false;
+    this.fireLevel = 2; // 1: 低火, 2: 中火, 3: 旺火
+    this.isDucking = false;
+
+    // 外部音频元素与 Web Audio 增益节点
+    this.bgmGain = null;
+    this.fireplaceGain = null;
+    this.bgmEl = null;
+    this.fireplaceEl = null;
+
+    // 当前语音状态
+    this.currentVoiceEl = null;
+    this.fallbackTimer = null;
+
+    // 程序化降级音频定时器与节点
+    this.synthFireplaceNode = null;
+    this.synthCrackleTimer = null;
+    this.synthJazzTimer = null;
+    this.synthChordIdx = 0;
+  }
+
+  /**
+   * 在首次用户交互时调用，解锁 AudioContext 并启动环境音循环
+   */
+  async unlock() {
+    if (this.isUnlocked) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+        if (this.ctx.state === 'suspended') {
+          await this.ctx.resume();
+        }
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = AMBIENT_AUDIO_CONFIG.bgm.baseVolume;
+        this.bgmGain.connect(this.ctx.destination);
+
+        this.fireplaceGain = this.ctx.createGain();
+        this.fireplaceGain.gain.value = this._targetFireplaceGain();
+        this.fireplaceGain.connect(this.ctx.destination);
+      }
+      this.isUnlocked = true;
+
+      // 优先尝试加载用户放入的真实 MP3，失败则无感降级为内置 Web Audio 氛围音
+      this._initLoopTrack('bgm', AMBIENT_AUDIO_CONFIG.bgm.path);
+      this._initLoopTrack('fireplace', AMBIENT_AUDIO_CONFIG.fireplace.path);
+    } catch {
+      this.isUnlocked = true;
+    }
+  }
+
+  _initLoopTrack(type, url) {
+    const audio = new Audio(url);
+    audio.loop = true;
+    audio.crossOrigin = 'anonymous';
+
+    const onFallback = () => {
+      if (type === 'bgm') {
+        this._startSynthJazzLoop();
+      } else {
+        this._startSynthFireplace();
+      }
+    };
+
+    audio.addEventListener('error', onFallback, { once: true });
+
+    try {
+      if (this.ctx) {
+        const source = this.ctx.createMediaElementSource(audio);
+        source.connect(type === 'bgm' ? this.bgmGain : this.fireplaceGain);
+      }
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          onFallback();
+        });
+      }
+      if (type === 'bgm') this.bgmEl = audio;
+      else this.fireplaceEl = audio;
+    } catch {
+      onFallback();
+    }
+  }
+
+  _targetBgmGain() {
+    if (this.bgmMuted) return 0;
+    const base = AMBIENT_AUDIO_CONFIG.bgm.baseVolume;
+    return this.isDucking ? base * 0.15 : base;
+  }
+
+  _targetFireplaceGain() {
+    if (this.ambientMuted) return 0;
+    const scale = this.fireLevel === 1 ? 0.55 : this.fireLevel === 3 ? 1.25 : 1.0;
+    const base = AMBIENT_AUDIO_CONFIG.fireplace.baseVolume * scale;
+    return this.isDucking ? base * 0.15 : base;
+  }
+
+  _applyGainsSmooth(rampSeconds = 0.28) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.bgmGain) {
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setTargetAtTime(this._targetBgmGain(), now, rampSeconds / 3);
+    }
+    if (this.fireplaceGain) {
+      this.fireplaceGain.gain.cancelScheduledValues(now);
+      this.fireplaceGain.gain.setTargetAtTime(this._targetFireplaceGain(), now, rampSeconds / 3);
+    }
+  }
+
+  setFireLevel(level) {
+    this.fireLevel = Math.max(1, Math.min(3, level));
+    this._applyGainsSmooth(0.35);
+  }
+
+  toggleBgmMute() {
+    this.bgmMuted = !this.bgmMuted;
+    this._applyGainsSmooth(0.15);
+    return this.bgmMuted;
+  }
+
+  toggleAmbientMute() {
+    this.ambientMuted = !this.ambientMuted;
+    this._applyGainsSmooth(0.15);
+    return this.ambientMuted;
+  }
+
+  /**
+   * 播放角色语音，自动执行 15% Audio Ducking，并在缺失音频文件时平滑回退到 durationFallback
+   * @param {object} lineConfig - 来自 voiceLines.js 的单条台词配置
+   * @param {{ onStart?: () => void, onEnd?: () => void }} callbacks
+   */
+  playVoice(lineConfig, callbacks = {}) {
+    this.stopCurrentVoice();
+
+    const durationFallback = lineConfig?.durationFallback ?? 4500;
+    this.isDucking = true;
+    this._applyGainsSmooth(0.22);
+    if (callbacks.onStart) callbacks.onStart();
+
+    const finishVoice = () => {
+      if (this.fallbackTimer) {
+        clearTimeout(this.fallbackTimer);
+        this.fallbackTimer = null;
+      }
+      this.currentVoiceEl = null;
+      this.isDucking = false;
+      this._applyGainsSmooth(0.45);
+      if (callbacks.onEnd) callbacks.onEnd();
+    };
+
+    const runFallbackTimer = () => {
+      if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+      this.fallbackTimer = setTimeout(finishVoice, durationFallback);
+    };
+
+    if (!lineConfig?.audioPath) {
+      runFallbackTimer();
+      return;
+    }
+
+    try {
+      const voice = new Audio(lineConfig.audioPath);
+      voice.volume = 1.0;
+      this.currentVoiceEl = voice;
+
+      let settled = false;
+      const safeFinish = () => {
+        if (settled) return;
+        settled = true;
+        finishVoice();
+      };
+      const safeFallback = () => {
+        if (settled) return;
+        settled = true;
+        runFallbackTimer();
+      };
+
+      voice.addEventListener('ended', safeFinish, { once: true });
+      voice.addEventListener('error', safeFallback, { once: true });
+
+      const playPromise = voice.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(safeFallback);
+      }
+    } catch {
+      runFallbackTimer();
+    }
+  }
+
+  stopCurrentVoice() {
+    if (this.fallbackTimer) {
+      clearTimeout(this.fallbackTimer);
+      this.fallbackTimer = null;
+    }
+    if (this.currentVoiceEl) {
+      try {
+        this.currentVoiceEl.pause();
+        this.currentVoiceEl.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.currentVoiceEl = null;
+    }
+    this.isDucking = false;
+    this._applyGainsSmooth(0.2);
+  }
+
+  /**
+   * 精致的交互音效（挂饰叮当声 / 乌鸦轻鸣 / 相机快门）
+   */
+  playSfx(kind = 'chime') {
+    if (!this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      if (kind === 'chime') {
+        [659.25, 987.77, 1318.5].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.055);
+          gain.gain.setValueAtTime(0.0001, now + i * 0.055);
+          gain.gain.linearRampToValueAtTime(0.08, now + i * 0.055 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.55);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.055);
+          osc.stop(now + i * 0.055 + 0.6);
+        });
+      } else if (kind === 'crow') {
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(510, now);
+        osc.frequency.linearRampToValueAtTime(380, now + 0.14);
+        osc.frequency.linearRampToValueAtTime(450, now + 0.24);
+        filter.type = 'bandpass';
+        filter.frequency.value = 1050;
+        filter.Q.value = 3;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (kind === 'firework') {
+        // 柔和烟花升空 + 金色星火散开微响
+        const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.25, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i += 1) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.35));
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        const bpf = this.ctx.createBiquadFilter();
+        bpf.type = 'bandpass';
+        bpf.frequency.value = 1800;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.16;
+        src.connect(bpf);
+        bpf.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+
+        [880, 1174.66, 1567.98].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + 0.08 + i * 0.05);
+          g.gain.setValueAtTime(0.0001, now + 0.08 + i * 0.05);
+          g.gain.linearRampToValueAtTime(0.06, now + 0.1 + i * 0.05);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55 + i * 0.05);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now + 0.08 + i * 0.05);
+          osc.stop(now + 0.65 + i * 0.05);
+        });
+      } else if (kind === 'shutter') {
+        const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.07, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i += 1) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.25));
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.22;
+        src.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /* ========================================================================
+   * 以下为缺省内置程序化氛围音（当用户尚未放入 mp3 文件时自动生效）
+   * ======================================================================== */
+
+  _startSynthFireplace() {
+    if (!this.ctx || !this.fireplaceGain || this.synthFireplaceNode) return;
+    try {
+      const len = this.ctx.sampleRate * 3;
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const out = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i += 1) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.02 * w) / 1.02;
+        out[i] = last * 2.6;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      const lpf = this.ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.value = 250;
+
+      const bed = this.ctx.createGain();
+      bed.gain.value = 0.32;
+
+      src.connect(lpf);
+      lpf.connect(bed);
+      bed.connect(this.fireplaceGain);
+      src.start();
+      this.synthFireplaceNode = src;
+
+      this.synthCrackleTimer = setInterval(() => {
+        if (!this.ctx || !this.fireplaceGain || this.ambientMuted || Math.random() > 0.45) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1400 + Math.random() * 1600, now);
+        osc.frequency.exponentialRampToValueAtTime(260, now + 0.03);
+        g.gain.setValueAtTime(0.05, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+        osc.connect(g);
+        g.connect(this.fireplaceGain);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      }, 620);
+    } catch {
+      // ignore
+    }
+  }
+
+  _startSynthJazzLoop() {
+    if (!this.ctx || !this.bgmGain || this.synthJazzTimer) return;
+    // 慵懒的圣诞暗夜爵士和弦进行 (Dm9 -> G13 -> Cmaj9 -> A7b9)
+    const chords = [
+      [146.83, 220.0, 261.63, 329.63],
+      [196.0, 246.94, 329.63, 392.0],
+      [130.81, 196.0, 246.94, 293.66],
+      [110.0, 185.0, 233.08, 277.18],
+    ];
+
+    const playChord = () => {
+      if (!this.ctx || !this.bgmGain || this.bgmMuted) return;
+      const now = this.ctx.currentTime;
+      const freqs = chords[this.synthChordIdx % chords.length];
+      this.synthChordIdx += 1;
+
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+        gain.gain.linearRampToValueAtTime(0.055, now + idx * 0.08 + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+        osc.connect(gain);
+        gain.connect(this.bgmGain);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + 2.9);
+      });
+    };
+
+    playChord();
+    this.synthJazzTimer = setInterval(playChord, 2800);
+  }
+}

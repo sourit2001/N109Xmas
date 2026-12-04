@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>N109 · 秦彻的暗夜圣诞客厅 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <!-- Three.js 3D 渲染画布容器 -->
+    <div id="scene-container"></div>
+
+    <!-- 悬停交互提示标签 -->
+    <div id="hover-tooltip" class="hover-tooltip hidden" aria-hidden="true"></div>
+
+    <!-- 首次进入引导遮罩（用于解锁浏览器 AudioContext） -->
+    <div id="intro-overlay" class="intro-overlay">
+      <div class="intro-card glass-panel">
+        <span class="eyebrow">N109 ZONE · 360° GOTHIC CHRISTMAS</span>
+        <h1>暗夜圣诞 · 360° 客厅</h1>
+        <p>
+          360° 自由拖动环顾哥特奢华客厅，在漫天金雪中拨动圣诞树星尘、挂上专属饰品，轻触梅菲斯特与礼盒聆听秦彻语音互动，放一场冬夜烟花并定格你的专属拍立得。
+        </p>
+        <button id="btn-enter" class="btn-gold">推门进入客厅</button>
+        <span class="intro-note">点击后将自动解锁圣诞爵士与壁炉白噪音</span>
+      </div>
+    </div>
+
+    <!-- 所有 HUD 统一包在 #ui-layer 中，拍立得拍照时一键隐藏 -->
+    <div id="ui-layer" class="ui-layer">
+      <!-- 顶部状态栏 -->
+      <header class="top-bar glass-panel">
+        <div class="char-identity">
+          <span class="char-en">SYLUS · N109</span>
+          <span class="char-name">秦彻</span>
+        </div>
+
+        <div class="affection-wrap" title="平安夜好感度">
+          <div class="affection-label">
+            <span>羁绊心动</span>
+            <strong id="affection-value">20</strong>
+            <span id="affection-delta" class="affection-delta hidden">+5</span>
+          </div>
+          <div class="affection-track">
+            <div id="affection-fill" class="affection-fill" style="width: 20%"></div>
+          </div>
+        </div>
+
+        <div class="audio-controls">
+          <button id="btn-bgm-mute" class="pill-btn active" title="背景圣诞爵士开关">
+            <span class="dot"></span>
+            <span class="label">BGM</span>
+          </button>
+          <button id="btn-ambient-mute" class="pill-btn active" title="壁炉柴火白噪音开关">
+            <span class="dot"></span>
+            <span class="label">壁炉音</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 底部角色对话气泡框 -->
+      <section id="dialogue-bubble" class="dialogue-bubble glass-panel hidden" aria-live="polite">
+        <div class="dialogue-head">
+          <span id="dialogue-speaker" class="speaker-badge">秦彻</span>
+          <span id="voice-indicator" class="voice-indicator hidden">
+            <i></i><i></i><i></i>
+            <span>语音播放中</span>
+          </span>
+        </div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+      </section>
+
+      <!-- 底部功能操作栏 -->
+      <footer class="bottom-dock">
+        <!-- 装扮托盘 -->
+        <div class="ornament-tray glass-panel">
+          <div class="tray-title">
+            <span>粒子树挂件 · 悬停可拨动星尘</span>
+            <em id="slot-counter">0 / 15</em>
+          </div>
+          <div class="tray-items" role="radiogroup" aria-label="选择圣诞树挂件款式">
+            <button class="ornament-chip selected" data-ornament="ruby_orb">
+              <span class="swatch swatch-ruby"></span>
+              <span>红宝石球</span>
+            </button>
+            <button class="ornament-chip" data-ornament="gold_gear">
+              <span class="swatch swatch-gold"></span>
+              <span>暗金齿轮</span>
+            </button>
+            <button class="ornament-chip" data-ornament="mini_gift">
+              <span class="swatch swatch-gift"></span>
+              <span>迷你礼盒</span>
+            </button>
+            <button class="ornament-chip" data-ornament="crow_charm">
+              <span class="swatch swatch-crow"></span>
+              <span>乌鸦挂坠</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 粒子散开 + 烟花 + 氛围切换 + 拍立得拍照 -->
+        <div class="action-group glass-panel">
+          <button id="btn-scatter-toggle" class="action-btn" title="粒子树星河散开 / 汇聚切换">
+            <span id="scatter-icon" class="action-icon">✨</span>
+            <span id="scatter-label">星河散开</span>
+          </button>
+          <button id="btn-firework" class="action-btn" title="在 360° 夜空中放一场暖金烟花">
+            <span class="action-icon">🎆</span>
+            <span>放烟花</span>
+          </button>
+          <button id="btn-mood-toggle" class="action-btn" title="切换灯光氛围">
+            <span class="action-icon">🕯</span>
+            <span id="mood-label">暖金辉光</span>
+          </button>
+          <button id="btn-camera" class="action-btn action-btn-gold" title="拍摄暗金拍立得纪念照">
+            <span class="action-icon">📷</span>
+            <span>拍立得</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 拍立得纪念照预览与下载弹窗 -->
+    <div id="polaroid-modal" class="polaroid-modal hidden" role="dialog" aria-modal="true">
+      <div class="polaroid-sheet glass-panel">
+        <button id="btn-polaroid-close" class="modal-close" aria-label="关闭">✕</button>
+        <h3>N109 · 平安夜拍立得纪念</h3>
+        <div class="polaroid-preview-box">
+          <img id="polaroid-preview-img" alt="圣诞客厅拍立得纪念照" />
+        </div>
+        <div class="polaroid-actions">
+          <button id="btn-polaroid-download" class="btn-gold">一键保存纪念图 (PNG)</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
