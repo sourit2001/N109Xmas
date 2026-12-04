@@ -99,9 +99,9 @@
               <span class="swatch swatch-gift"></span>
               <span>+ 迷你礼盒</span>
             </button>
-            <button class="ornament-chip" data-ornament="crow_charm">
+            <button class="ornament-chip" data-ornament="ruby_star">
               <span class="swatch swatch-crow"></span>
-              <span>+ 乌鸦挂坠</span>
+              <span>+ 红宝石星芒</span>
             </button>
           </div>
         </div>
@@ -136,19 +136,20 @@
       </footer>
     </div>
 
-    <!-- 拆圣诞礼盒实物展示弹窗 -->
+    <!-- 拆圣诞礼盒 3D 高奢珠宝展示弹窗 -->
     <div id="gift-modal" class="polaroid-modal hidden" role="dialog" aria-modal="true">
       <div class="gift-sheet glass-panel">
         <button id="btn-gift-close-x" class="modal-close" aria-label="关闭">✕</button>
-        <span id="gift-modal-tag" class="gift-tag">专属印记 · 01 / 03</span>
-        <h3 id="gift-modal-title">鸽血红宝石乌鸦胸针</h3>
-        <div class="gift-image-frame">
-          <img id="gift-modal-img" alt="圣诞礼盒惊喜实物图" />
+        <span id="gift-modal-tag" class="gift-tag">HIGH JEWELRY · 01 / 03</span>
+        <h3 id="gift-modal-title">鸽血红宝石吊坠</h3>
+        <div class="gift-image-frame gift-3d-stage">
+          <canvas id="gift-3d-canvas" class="gift-3d-canvas"></canvas>
+          <span class="gift-3d-hint">拖动可 360° 赏鉴高奢细节</span>
         </div>
         <p id="gift-modal-desc" class="gift-desc"></p>
         <p id="gift-modal-quote" class="gift-quote"></p>
         <div class="gift-actions">
-          <button id="btn-gift-next" class="action-btn">🎁 再拆下一个礼盒</button>
+          <button id="btn-gift-next" class="action-btn">🎁 查看下一件礼赠</button>
           <button id="btn-gift-close" class="btn-gold">收下这份礼物</button>
         </div>
       </div>

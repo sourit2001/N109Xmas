@@ -624,11 +624,28 @@ body {
   margin-bottom: 14px;
 }
 
-.gift-image-frame img {
+.gift-3d-stage {
+  position: relative;
+  background: radial-gradient(circle at 50% 42%, rgba(72, 14, 26, 0.42), rgba(10, 8, 12, 0.96));
+}
+
+.gift-3d-canvas {
   width: 100%;
-  max-height: 44vh;
-  object-fit: cover;
+  height: 320px;
   display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.gift-3d-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: rgba(244, 214, 156, 0.72);
+  pointer-events: none;
+  letter-spacing: 0.06em;
 }
 
 .gift-desc {

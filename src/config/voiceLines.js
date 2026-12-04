@@ -56,7 +56,7 @@ export const VOICE_LINES = {
     {
       id: 'tree_03',
       speaker: '秦彻',
-      text: '“暗金齿轮和乌鸦挂坠？哼，你倒是把我的喜好摸得一清二楚。”',
+      text: '“暗金齿轮和红宝石星芒？哼，你倒是把我的喜好摸得一清二楚。”',
       audioPath: '/audio/voice/sylus_tree_03.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4500,
@@ -122,7 +122,7 @@ export const VOICE_LINES = {
     {
       id: 'gift_01',
       speaker: '秦彻',
-      text: '“丝绒盒里没有定时机关，放心拆吧。里面那枚鸽血红宝石胸针，盖了我的印记，以后走到哪儿都算我罩着。”',
+      text: '“丝绒盒里没有定时机关，放心拆吧。这颗鸽血红宝石算我盖的印记，以后走到哪儿都算我罩着。”',
       audioPath: '/audio/voice/sylus_gift_01.mp3', // [替换为实际语音文件]
       affectionDelta: 7,
       durationFallback: 5800,
@@ -225,32 +225,29 @@ export const VOICE_LINES = {
   ],
 };
 
-// 圣诞树下礼盒拆出的 3 款实体豪华礼物图鉴
+// 圣诞树下礼盒拆出的 3 款极简高奢 3D 礼物鉴赏
 export const CHRISTMAS_GIFTS = [
   {
-    id: 'gift_brooch',
-    tag: '专属印记 · 01 / 03',
-    title: '鸽血红宝石乌鸦胸针',
-    image: '/textures/gift_brooch.jpg',
-    description: '黑天鹅绒盒内静静躺着一枚镶嵌鸽血红宝石的暗金乌鸦胸针，背面刻着极小的平安夜日期。',
+    id: 'ruby_pendant',
+    tag: 'HIGH JEWELRY · 01 / 03',
+    title: '鸽血红宝石吊坠',
+    description: '高折射祖母绿切割鸽血红宝石主石，由四爪极简香槟金镶座托起，只配得上今晚最耀眼的人。',
     quote: '“盖了我的印记，以后走到哪儿都算我罩着。” —— 秦彻',
     voiceIndex: 0,
   },
   {
-    id: 'gift_vinyl',
-    tag: '黑胶珍藏 · 02 / 03',
-    title: '暗夜圣诞限定红胶唱片',
-    image: '/textures/gift_vinyl.jpg',
-    description: '手工黑皮鎏金手提箱中收录着一张酒红色半透明限量黑胶唱片，只待夜深时放上唱机缓缓转动。',
+    id: 'ruby_ring',
+    tag: 'NOIR SIGNET · 02 / 03',
+    title: '暗金黑曜石红宝石戒',
+    description: '拉丝香槟金戒托内嵌深邃黑曜石，冠以一颗方切鸽血红宝石，低调却锋芒难掩。',
     quote: '“今晚 N109 区所有亮着灯的橱窗，你都可以随便挑。” —— 秦彻',
     voiceIndex: 1,
   },
   {
-    id: 'gift_whiskey',
-    tag: '平安夜微醺 · 03 / 03',
-    title: 'N109 陈年琥珀威士忌礼盒',
-    image: '/textures/gift_whiskey.jpg',
-    description: '深色黑曜石木礼盒内嵌水晶威士忌醒酒瓶与一对雕花对杯，琥珀酒液在烛光下折射出迷人光泽。',
+    id: 'crystal_decanter',
+    tag: 'N109 RESERVE · 03 / 03',
+    title: '暗夜水晶醒酒樽',
+    description: '多面精雕水晶醒酒樽内盛陈年琥珀威士忌，金环束颈，只待与你共饮平安夜。',
     quote: '“今晚不许早退，陪我喝完这一杯。” —— 秦彻',
     voiceIndex: 2,
   },

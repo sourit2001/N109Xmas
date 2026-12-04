@@ -13,6 +13,7 @@ import { CHRISTMAS_GIFTS, POLAROID_QUOTES, VOICE_LINES } from './config/voiceLin
 import { HeroChristmasTree } from './scene/HeroChristmasTree.js';
 import { FireworkSystem } from './scene/FireworkSystem.js';
 import { GothicLivingRoom } from './scene/GothicLivingRoom.js';
+import { GiftShowcase3D } from './scene/GiftShowcase3D.js';
 
 /* ============================================================================
  * 1. 全局状态与 DOM 引用
@@ -61,12 +62,14 @@ const btnPolaroidDownload = document.getElementById('btn-polaroid-download');
 const giftModal = document.getElementById('gift-modal');
 const giftModalTag = document.getElementById('gift-modal-tag');
 const giftModalTitle = document.getElementById('gift-modal-title');
-const giftModalImg = document.getElementById('gift-modal-img');
+const gift3dCanvas = document.getElementById('gift-3d-canvas');
 const giftModalDesc = document.getElementById('gift-modal-desc');
 const giftModalQuote = document.getElementById('gift-modal-quote');
 const btnGiftNext = document.getElementById('btn-gift-next');
 const btnGiftClose = document.getElementById('btn-gift-close');
 const btnGiftCloseX = document.getElementById('btn-gift-close-x');
+
+const giftShowcase = new GiftShowcase3D(gift3dCanvas);
 
 /* ============================================================================
  * 2. Three.js 场景、RoomEnvironment PBR 反射与 UnrealBloomPass 后期
@@ -306,6 +309,7 @@ function buildMephistoPerch() {
   });
 
   mephistoBillboard = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 3.55), mat);
+  mephistoBillboard.rotation.order = 'YXZ';
   mephistoBillboard.position.copy(mephistoBasePos);
   registerInteractive(mephistoBillboard, 'MEPHISTO_RAVEN', '梅菲斯特 · 点击听真实乌鸦鸣叫与互动');
   scene.add(mephistoBillboard);
@@ -471,10 +475,10 @@ function openGiftModal(index) {
   const gift = CHRISTMAS_GIFTS[index % CHRISTMAS_GIFTS.length];
   giftModalTag.textContent = gift.tag;
   giftModalTitle.textContent = gift.title;
-  giftModalImg.src = gift.image;
   giftModalDesc.textContent = gift.description;
   giftModalQuote.textContent = gift.quote;
   giftModal.classList.remove('hidden');
+  giftShowcase.showGift(gift.id);
   triggerDialogue('GIFT_BOX', gift.voiceIndex);
 }
 
@@ -702,6 +706,7 @@ btnGiftNext.addEventListener('click', () => {
 [btnGiftClose, btnGiftCloseX].forEach((btn) => {
   btn.addEventListener('click', () => {
     giftModal.classList.add('hidden');
+    giftShowcase.stop();
   });
 });
 
@@ -725,10 +730,11 @@ function animate() {
   treeCoreLightLow.intensity = baseLow * warmPulse;
   treeCoreLightHigh.intensity = baseHigh * warmPulse;
 
-  // 灯杆稳固垂直立于地面，绝不歪斜晃动；仅随水平视角朝向镜头，点击时灯罩柔和脉动
+  // 严格使用 YXZ 纯水平朝向角，无论视角转到 360° 哪个方位，梅菲斯特与灯杆绝不会倒立或歪斜
   if (mephistoBillboard) {
-    mephistoBillboard.lookAt(camera.position.x, mephistoBasePos.y, camera.position.z);
-    mephistoBillboard.rotation.z = 0;
+    const dx = camera.position.x - mephistoBasePos.x;
+    const dz = camera.position.z - mephistoBasePos.z;
+    mephistoBillboard.rotation.set(0, Math.atan2(dx, dz), 0);
     mephistoBillboard.position.y = mephistoBasePos.y;
   }
   if (mephistoLampLight) {

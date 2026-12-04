@@ -79,59 +79,11 @@ export class HeroChristmasTree {
     return tex;
   }
 
-  _createCrowMedallionTexture(image) {
-    const size = 512;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, size, size);
-
-    // 顶部暗金吊环
-    ctx.strokeStyle = '#d8af6c';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.arc(256, 46, 26, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 圆形黑曜石浮雕勋章底盘并裁剪绘入机械乌鸦胸针写实图
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(256, 282, 198, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-
-    const sx = image.width * 0.34;
-    const sy = image.height * 0.24;
-    const sw = image.width * 0.39;
-    const sh = image.height * 0.5;
-    ctx.drawImage(image, sx, sy, sw, sh, 54, 80, 404, 404);
-    ctx.restore();
-
-    // 巴洛克双层鎏金外框
-    ctx.strokeStyle = '#d8af6c';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.arc(256, 282, 198, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#7a1224';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(256, 282, 186, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
   _preloadOrnamentMaterials() {
     const sources = {
       ruby_orb: '/textures/ornament_ruby_raw.jpg',
       gold_gear: '/textures/ornament_gear_raw.jpg',
       mini_gift: '/textures/ornament_gift_raw.jpg',
-      crow_charm: '/textures/gift_brooch.jpg',
     };
 
     const materials = {};
@@ -144,10 +96,7 @@ export class HeroChristmasTree {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
-        mat.map =
-          key === 'crow_charm'
-            ? this._createCrowMedallionTexture(img)
-            : this._createChromaKeyedOrnamentTexture(img);
+        mat.map = this._createChromaKeyedOrnamentTexture(img);
         mat.needsUpdate = true;
       };
       img.src = url;
@@ -668,9 +617,36 @@ export class HeroChristmasTree {
   }
 
   _createLuxuryOrnament(type) {
+    if (type === 'ruby_star') {
+      // 极简高奢切割鸽血红宝石星芒吊坠（无乌鸦造型）
+      const group = new THREE.Group();
+      group.rotation.order = 'YXZ';
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xebd092,
+        metalness: 0.95,
+        roughness: 0.14,
+      });
+      const rubyMat = new THREE.MeshPhysicalMaterial({
+        color: 0xb80822,
+        emissive: 0x520410,
+        emissiveIntensity: 0.65,
+        roughness: 0.06,
+        clearcoat: 1.0,
+      });
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), rubyMat);
+      crystal.scale.set(0.82, 1.32, 0.58);
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.014, 10, 32), goldMat);
+      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 10, 32), goldMat);
+      ringB.rotation.y = Math.PI / 3;
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 8, 18), goldMat);
+      bail.position.y = 0.25;
+      group.add(crystal, ringA, ringB, bail);
+      return group;
+    }
+
     const mat = this._ornamentMaterials[type] ?? this._ornamentMaterials.ruby_orb;
     const pendant = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), mat);
-    pendant.userData.isPendant = true;
+    pendant.rotation.order = 'YXZ';
     return pendant;
   }
 
@@ -820,9 +796,11 @@ export class HeroChristmasTree {
         if (camera) {
           const slotWorld = new THREE.Vector3();
           slot.node.getWorldPosition(slotWorld);
-          ornament.lookAt(camera.position.x, slotWorld.y, camera.position.z);
+          const dx = camera.position.x - slotWorld.x;
+          const dz = camera.position.z - slotWorld.z;
+          // 严格使用 YXZ 纯水平朝向，360° 绕到树后方绝不会上下翻转
+          ornament.rotation.set(0, Math.atan2(dx, dz), Math.sin(elapsed * 1.8 + slot.phase) * 0.09);
         }
-        ornament.rotation.z = Math.sin(elapsed * 1.8 + slot.phase) * 0.09;
       }
     }
 
