@@ -909,8 +909,20 @@ export class HeroChristmasTree {
       };
     }
 
-    // 严格按精选的 6 个黄金构图顺序依次挂上，确保始终错落美观不拥挤
-    const bestSlot = openSlots[0];
+    // 用户点击圣诞树具体位置时，吸附到离点击处最近的精选正面空位；按钮一键挂上则按黄金顺序依次挂
+    let bestSlot = openSlots[0];
+    if (worldHitPoint) {
+      let bestDist = Infinity;
+      const tmpWorld = new THREE.Vector3();
+      openSlots.forEach((slot) => {
+        slot.node.getWorldPosition(tmpWorld);
+        const d = tmpWorld.distanceTo(worldHitPoint);
+        if (d < bestDist) {
+          bestDist = d;
+          bestSlot = slot;
+        }
+      });
+    }
     const burstPos = new THREE.Vector3();
     bestSlot.node.getWorldPosition(burstPos);
     this.triggerBurst(burstPos);
