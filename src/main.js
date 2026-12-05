@@ -571,7 +571,6 @@ function hangSelectedPhoto(worldHitPoint = null) {
 function handleOrnamentAttachResult(res) {
   state.placedOrnamentsCount = res.placed;
   slotCounterEl.textContent = `${res.placed} / ${res.total}`;
-  btnPhotoClear.classList.toggle('hidden', res.placed === 0);
   audioManager.playSfx('chime');
   triggerDialogue(res.isFull ? 'CHRISTMAS_TREE_FULL' : 'CHRISTMAS_TREE');
 }
@@ -861,7 +860,16 @@ btnPhotoClear.addEventListener('click', () => {
   heroTree.clearPhotoOrnaments();
   state.placedOrnamentsCount = 0;
   slotCounterEl.textContent = `0 / ${heroTree.anchorSlots.length}`;
-  btnPhotoClear.classList.add('hidden');
+  state.uploadedPhotos.forEach((item) => {
+    try {
+      URL.revokeObjectURL(item.url);
+    } catch {
+      // ignore
+    }
+  });
+  state.uploadedPhotos = [];
+  state.selectedPhotoIdx = -1;
+  renderPhotoTray();
   audioManager.playSfx('chime');
 });
 
