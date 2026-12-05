@@ -11,14 +11,17 @@ import { CHRISTMAS_GIFTS, POLAROID_QUOTES, VOICE_LINES } from './config/voiceLin
 import { HeroChristmasTree } from './scene/HeroChristmasTree.js';
 import { FireworkSystem } from './scene/FireworkSystem.js';
 import { GothicLivingRoom } from './scene/GothicLivingRoom.js';
+import { HandGestureController } from './vision/HandGestureController.js';
 
 /* ============================================================================
  * 1. 全局状态与 DOM 引用
  * ============================================================================ */
 const state = {
   affection: 20,
-  selectedOrnament: 'ruby_orb',
   placedOrnamentsCount: 0,
+  uploadedPhotos: [], // { url, img }
+  selectedPhotoIdx: -1,
+  gestureEnabled: false,
   mood: 'warm', // 'warm' | 'midnight'
   autoRotate: false,
   voiceCycleCounters: {},
@@ -49,6 +52,18 @@ const dialogueSpeaker = document.getElementById('dialogue-speaker');
 const dialogueText = document.getElementById('dialogue-text');
 const voiceIndicator = document.getElementById('voice-indicator');
 const slotCounterEl = document.getElementById('slot-counter');
+const photoOrnamentInput = document.getElementById('photo-ornament-input');
+const btnPhotoUpload = document.getElementById('btn-photo-upload');
+const btnPhotoHang = document.getElementById('btn-photo-hang');
+const btnPhotoClear = document.getElementById('btn-photo-clear');
+const photoTrayEl = document.getElementById('photo-tray');
+const btnGestureToggle = document.getElementById('btn-gesture-toggle');
+const gestureBtnLabelEl = document.getElementById('gesture-btn-label');
+const gesturePreviewEl = document.getElementById('gesture-preview');
+const gestureVideoEl = document.getElementById('gesture-video');
+const gestureCanvasEl = document.getElementById('gesture-canvas');
+const gestureStatusEl = document.getElementById('gesture-status');
+const btnGestureClose = document.getElementById('btn-gesture-close');
 const btnAutoRotate = document.getElementById('btn-autorotate');
 const autorotateLabelEl = document.getElementById('autorotate-label');
 const btnScatterToggle = document.getElementById('btn-scatter-toggle');
@@ -234,7 +249,7 @@ scene.add(heroTree.group);
 registerInteractive(
   heroTree.hitProxy,
   'CHRISTMAS_TREE',
-  '圣诞树 · 挂饰',
+  '圣诞树 · 挂照片',
 );
 registerInteractive(
   heroTree.giftHitProxy,
@@ -488,11 +503,64 @@ function runTreeLightingCeremony(dialogueKey = 'LIGHTING_CEREMONY') {
   });
 }
 
+function renderPhotoTray() {
+  photoTrayEl.innerHTML = '';
+  if (state.uploadedPhotos.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'photo-tray-empty';
+    empty.textContent = '选照片后点击圣诞树即可挂上';
+    photoTrayEl.appendChild(empty);
+    return;
+  }
+
+  state.uploadedPhotos.forEach((item, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `photo-thumb${idx === state.selectedPhotoIdx ? ' selected' : ''}`;
+    btn.title = `第 ${idx + 1} 张照片 · 点击选中`;
+    const img = document.createElement('img');
+    img.src = item.url;
+    img.alt = `照片 ${idx + 1}`;
+    btn.appendChild(img);
+    btn.addEventListener('click', () => {
+      state.selectedPhotoIdx = idx;
+      renderPhotoTray();
+    });
+    photoTrayEl.appendChild(btn);
+  });
+}
+
+function hangSelectedPhoto(worldHitPoint = null) {
+  if (state.uploadedPhotos.length === 0) {
+    photoOrnamentInput.click();
+    return;
+  }
+  const idx = Math.max(0, Math.min(state.selectedPhotoIdx, state.uploadedPhotos.length - 1));
+  const chosen = state.uploadedPhotos[idx];
+  const res = worldHitPoint
+    ? heroTree.attachPhotoOrnament(chosen.img, worldHitPoint)
+    : heroTree.attachPhotoOrnamentAuto(chosen.img, camera);
+  handleOrnamentAttachResult(res);
+
+  // 挂完后自动切到下一张照片，方便连续一张张挂上去
+  if (res.newlyAdded && state.uploadedPhotos.length > 1) {
+    state.selectedPhotoIdx = (idx + 1) % state.uploadedPhotos.length;
+    renderPhotoTray();
+  }
+}
+
 function handleOrnamentAttachResult(res) {
   state.placedOrnamentsCount = res.placed;
   slotCounterEl.textContent = `${res.placed} / ${res.total}`;
+  btnPhotoClear.classList.toggle('hidden', res.placed === 0);
   audioManager.playSfx('chime');
   triggerDialogue(res.isFull ? 'CHRISTMAS_TREE_FULL' : 'CHRISTMAS_TREE');
+}
+
+function syncScatterUi(scattered) {
+  if (scatterIconEl) scatterIconEl.textContent = scattered ? '🎄' : '✨';
+  scatterLabelEl.textContent = scattered ? '汇聚成树' : '星河散开';
+  btnScatterToggle.classList.toggle('dock-btn-gold', scattered);
 }
 
 function syncBgmUiState() {
@@ -589,7 +657,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const id = hit.object.userData.interactiveId;
 
   if (id === 'CHRISTMAS_TREE') {
-    handleOrnamentAttachResult(heroTree.attachOrnament(state.selectedOrnament, hit.point));
+    hangSelectedPhoto(hit.point);
   } else if (id === 'MEPHISTO_RAVEN') {
     mephistoPulseTime = 0.85;
     audioManager.playSfx('crow');
@@ -693,13 +761,91 @@ btnSfxMute.addEventListener('click', () => {
   btnSfxMute.classList.toggle('active', !muted);
 });
 
-document.querySelectorAll('.ornament-chip').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.ornament-chip').forEach((b) => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    state.selectedOrnament = btn.dataset.ornament || 'ruby_orb';
-    handleOrnamentAttachResult(heroTree.attachOrnamentAuto(state.selectedOrnament, camera));
+btnPhotoUpload.addEventListener('click', () => {
+  photoOrnamentInput.click();
+});
+
+photoOrnamentInput.addEventListener('change', (e) => {
+  const files = Array.from(e.target.files || []);
+  if (files.length === 0) return;
+
+  const firstNewIdx = state.uploadedPhotos.length;
+  let loadedCount = 0;
+
+  files.forEach((file) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      state.uploadedPhotos.push({ url, img });
+      loadedCount += 1;
+      if (loadedCount === 1) {
+        state.selectedPhotoIdx = firstNewIdx;
+      }
+      renderPhotoTray();
+    };
+    img.src = url;
   });
+
+  photoOrnamentInput.value = '';
+});
+
+btnPhotoHang.addEventListener('click', () => {
+  hangSelectedPhoto(null);
+});
+
+btnPhotoClear.addEventListener('click', () => {
+  heroTree.clearPhotoOrnaments();
+  state.placedOrnamentsCount = 0;
+  slotCounterEl.textContent = `0 / ${heroTree.anchorSlots.length}`;
+  btnPhotoClear.classList.add('hidden');
+  audioManager.playSfx('chime');
+});
+
+const gestureController = new HandGestureController({
+  videoEl: gestureVideoEl,
+  canvasEl: gestureCanvasEl,
+  onStatus: (text) => {
+    gestureStatusEl.textContent = text;
+  },
+  onGesture: (gesture) => {
+    const wantScatter = gesture === 'open';
+    const changed = heroTree.setScattered(wantScatter);
+    if (changed) {
+      syncScatterUi(wantScatter);
+      audioManager.playSfx('chime');
+      triggerDialogue(wantScatter ? 'TREE_SCATTER' : 'TREE_ASSEMBLE');
+    }
+  },
+});
+
+async function setGestureControlEnabled(enabled) {
+  if (!enabled) {
+    gestureController.stop();
+    state.gestureEnabled = false;
+    gesturePreviewEl.classList.add('hidden');
+    btnGestureToggle.classList.remove('dock-btn-gold');
+    gestureBtnLabelEl.textContent = '手势控制';
+    return;
+  }
+
+  await audioManager.unlock();
+  gesturePreviewEl.classList.remove('hidden');
+  btnGestureToggle.classList.add('dock-btn-gold');
+  gestureBtnLabelEl.textContent = '关闭手势';
+  const ok = await gestureController.start();
+  state.gestureEnabled = ok;
+  if (!ok) {
+    btnGestureToggle.classList.remove('dock-btn-gold');
+    gestureBtnLabelEl.textContent = '手势控制';
+  }
+}
+
+btnGestureToggle.addEventListener('click', () => {
+  setGestureControlEnabled(!state.gestureEnabled);
+});
+
+btnGestureClose.addEventListener('click', () => {
+  setGestureControlEnabled(false);
 });
 
 btnAutoRotate.addEventListener('click', () => {
@@ -712,9 +858,7 @@ btnAutoRotate.addEventListener('click', () => {
 btnScatterToggle.addEventListener('click', () => {
   const scattered = heroTree.toggleScatter();
   audioManager.playSfx('chime');
-  if (scatterIconEl) scatterIconEl.textContent = scattered ? '🎄' : '✨';
-  scatterLabelEl.textContent = scattered ? '汇聚成树' : '星河散开';
-  btnScatterToggle.classList.toggle('dock-btn-gold', scattered);
+  syncScatterUi(scattered);
   triggerDialogue(scattered ? 'TREE_SCATTER' : 'TREE_ASSEMBLE');
 });
 

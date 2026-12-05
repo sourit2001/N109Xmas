@@ -59,25 +59,26 @@
             <span>✨ 点亮圣诞树仪式</span>
           </button>
 
-          <!-- 装扮圣诞树 -->
+          <!-- 圣诞树照片挂饰 -->
           <div class="dock-section">
             <div class="dock-section-head">
-              <span>装扮圣诞树</span>
+              <span>照片挂饰</span>
               <em id="slot-counter">0 / 15</em>
             </div>
-            <div class="dock-ornaments" role="group" aria-label="选择并直接挂上圣诞树饰品">
-              <button class="ornament-chip selected" data-ornament="ruby_orb">
-                <span class="swatch swatch-ruby"></span>
-                <span>红宝石</span>
+            <input type="file" id="photo-ornament-input" accept="image/*" multiple hidden />
+            <div class="photo-actions">
+              <button id="btn-photo-upload" class="dock-btn dock-btn-gold" title="选择自己的照片">
+                <span>＋ 选照片</span>
               </button>
-              <button class="ornament-chip" data-ornament="gold_gear">
-                <span class="swatch swatch-gold"></span>
-                <span>金齿轮</span>
+              <button id="btn-photo-hang" class="dock-btn" title="把选中的照片挂上圣诞树">
+                <span>挂上树</span>
               </button>
-              <button class="ornament-chip" data-ornament="mini_gift">
-                <span class="swatch swatch-gift"></span>
-                <span>小礼盒</span>
+              <button id="btn-photo-clear" class="dock-btn dock-btn-compact hidden" title="清空树上的照片">
+                <span>清空</span>
               </button>
+            </div>
+            <div id="photo-tray" class="photo-tray">
+              <span class="photo-tray-empty">选照片后点击圣诞树即可挂上</span>
             </div>
           </div>
 
@@ -106,6 +107,10 @@
               </button>
               <button id="btn-camera" class="dock-btn dock-btn-gold" title="拍摄暗金拍立得纪念照">
                 <span>📷 拍立得</span>
+              </button>
+              <button id="btn-gesture-toggle" class="dock-btn" title="开启摄像头手势控制（张手散开 / 握拳合拢）">
+                <span>🖐</span>
+                <span id="gesture-btn-label">手势控制</span>
               </button>
             </div>
           </div>
@@ -136,6 +141,19 @@
           </div>
         </div>
       </aside>
+
+      <!-- 左下角摄像头手势控制预览浮窗 -->
+      <div id="gesture-preview" class="gesture-preview glass-panel hidden">
+        <div class="gesture-preview-head">
+          <span>🖐 手势控制</span>
+          <button id="btn-gesture-close" class="gesture-close-btn" aria-label="关闭手势控制">✕</button>
+        </div>
+        <div class="gesture-video-wrap">
+          <video id="gesture-video" playsinline muted></video>
+          <canvas id="gesture-canvas" width="220" height="165"></canvas>
+        </div>
+        <div id="gesture-status" class="gesture-status">准备开启摄像头…</div>
+      </div>
 
       <!-- 底部居中电影字幕条（仅说话时出现） -->
       <section id="dialogue-bubble" class="dialogue-bubble glass-panel hidden" aria-live="polite">

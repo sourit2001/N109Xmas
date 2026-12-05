@@ -44,7 +44,6 @@ export class HeroChristmasTree {
     this._rubyTransforms = [];
     this._goldTransforms = [];
     this._dummy = new THREE.Object3D();
-    this._ornamentMaterials = this._preloadOrnamentMaterials();
 
     this._buildBaseAuraAndGifts();
     this._buildJewelAccents();
@@ -55,63 +54,60 @@ export class HeroChristmasTree {
     this._buildHitProxy();
   }
 
-  _createChromaKeyedOrnamentTexture(image) {
+  _createPhotoFrameTexture(image) {
+    const w = 512;
+    const h = 620;
     const c = document.createElement('canvas');
-    c.width = image.width;
-    c.height = image.height;
+    c.width = w;
+    c.height = h;
     const ctx = c.getContext('2d');
-    ctx.drawImage(image, 0, 0);
 
-    const imgData = ctx.getImageData(0, 0, c.width, c.height);
-    const d = imgData.data;
+    // 暗金象牙纸质拍立得卡片底色
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0, '#f7f1e6');
+    bgGrad.addColorStop(1, '#e6dac6');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i];
-      const g = d[i + 1];
-      const b = d[i + 2];
-      const maxRB = Math.max(r, b);
-      const greenDominance = g - maxRB;
+    // 居中裁切绘制用户照片（cover）
+    const pad = 28;
+    const photoW = w - pad * 2;
+    const photoH = 472;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad, pad, photoW, photoH);
+    ctx.clip();
 
-      if (greenDominance > 26 && g > 85) {
-        const t = Math.min(1, (greenDominance - 26) / 68);
-        d[i + 3] = Math.round(255 * (1 - t));
-        d[i + 1] = Math.min(g, Math.round((r + b) * 0.5));
-      } else if (greenDominance > 6 && g > 68) {
-        d[i + 1] = Math.min(g, Math.round(maxRB + 4));
-      }
-    }
+    const iw = image.naturalWidth || image.width || 1;
+    const ih = image.naturalHeight || image.height || 1;
+    const scale = Math.max(photoW / iw, photoH / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = pad + (photoW - dw) * 0.5;
+    const dy = pad + (photoH - dh) * 0.5;
+    ctx.drawImage(image, dx, dy, dw, dh);
+    ctx.restore();
 
-    ctx.putImageData(imgData, 0, 0);
+    // 照片内框微金边
+    ctx.strokeStyle = 'rgba(186, 144, 76, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(pad, pad, photoW, photoH);
+
+    // 外圈精致香槟金边框
+    ctx.strokeStyle = 'rgba(206, 166, 98, 0.9)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+
+    // 底部留白处点缀优雅星标
+    ctx.fillStyle = 'rgba(176, 132, 68, 0.72)';
+    ctx.font = '24px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦   N109 · XMAS   ✦', w * 0.5, h - 42);
+
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     return tex;
-  }
-
-  _preloadOrnamentMaterials() {
-    const sources = {
-      ruby_orb: 'textures/ornament_ruby_raw.jpg',
-      gold_gear: 'textures/ornament_gear_raw.jpg',
-      mini_gift: 'textures/ornament_gift_raw.jpg',
-    };
-
-    const materials = {};
-    Object.entries(sources).forEach(([key, url]) => {
-      const mat = new THREE.MeshBasicMaterial({
-        transparent: true,
-        alphaTest: 0.08,
-        side: THREE.DoubleSide,
-      });
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        mat.map = this._createChromaKeyedOrnamentTexture(img);
-        mat.needsUpdate = true;
-      };
-      img.src = url;
-      materials[key] = mat;
-    });
-
-    return materials;
   }
 
   _buildBaseAuraAndGifts() {
@@ -761,117 +757,48 @@ export class HeroChristmasTree {
     this.hitProxy = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ visible: false }));
     this.hitProxy.position.y = this.height * 0.5;
     this.hitProxy.userData.interactiveId = 'CHRISTMAS_TREE';
-    this.hitProxy.userData.label = '圣诞树 · 挂饰';
+    this.hitProxy.userData.label = '圣诞树 · 挂照片';
     this.group.add(this.hitProxy);
   }
 
-  _createLuxuryOrnament(type) {
-    if (type === 'mini_gift') {
-      const mat = this._ornamentMaterials.mini_gift;
-      const pendant = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), mat);
-      pendant.rotation.order = 'YXZ';
-      return pendant;
-    }
-
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xf4cf84,
-      emissive: 0x3a2408,
-      emissiveIntensity: 0.45,
-      metalness: 0.94,
-      roughness: 0.16,
-    });
-    const rubyMat = new THREE.MeshPhysicalMaterial({
-      color: 0xc90a2b,
-      emissive: 0x620518,
-      emissiveIntensity: 0.55,
-      metalness: 0.12,
-      roughness: 0.08,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      flatShading: true,
-    });
-    const diamondMat = new THREE.MeshStandardMaterial({
-      color: 0xfff8ee,
-      emissive: 0xffe6c4,
-      emissiveIntensity: 0.75,
-      metalness: 0.6,
-      roughness: 0.08,
-      flatShading: true,
-    });
-
+  _createPhotoOrnament(image) {
     const group = new THREE.Group();
-    group.userData.is3D = true;
+    group.rotation.order = 'YXZ';
 
-    if (type === 'gold_gear') {
-      // 3D 镂空香槟金机械星轮挂饰（瑞士陀飞轮表芯质感 + 鸽血红宝石轴心）
-      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 12, 36), goldMat);
-      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.015, 10, 28), goldMat);
-      group.add(outerRing, innerRing);
+    const cardW = 0.62;
+    const cardH = 0.75;
+    const photoTex = this._createPhotoFrameTexture(image);
 
-      // 12 枚精密立体外齿
-      const toothGeo = new THREE.BoxGeometry(0.036, 0.052, 0.03);
-      for (let i = 0; i < 12; i += 1) {
-        const a = (i / 12) * Math.PI * 2;
-        const tooth = new THREE.Mesh(toothGeo, goldMat);
-        tooth.position.set(Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0);
-        tooth.rotation.z = a - Math.PI / 2;
-        group.add(tooth);
-      }
-
-      // 6 道纤细对称金辐条
-      const spokeGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.4, 8);
-      for (let i = 0; i < 3; i += 1) {
-        const spoke = new THREE.Mesh(spokeGeo, goldMat);
-        spoke.rotation.z = (i / 3) * Math.PI;
-        group.add(spoke);
-      }
-
-      // 中央切割鸽血红宝石轴心
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), rubyMat);
-      core.scale.set(1, 1, 0.65);
-      group.add(core);
-
-      // 顶部金挂环
-      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 8, 20), goldMat);
-      bail.position.y = 0.29;
-      group.add(bail);
-      return group;
-    }
-
-    // ruby_orb: 3D 切割鸽血红宝石星环吊坠（主石 + 香槟金光环 + 四爪白钻 + 水滴小坠）
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), rubyMat);
-    gem.scale.set(0.84, 1.28, 0.68);
-    group.add(gem);
-
-    // 环绕主石的纤细香槟金光环
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.013, 10, 36), goldMat);
-    halo.scale.set(0.86, 1.12, 1);
-    group.add(halo);
-
-    // 4 颗微镶高光白钻星芒点缀
-    const dGeo = new THREE.OctahedronGeometry(0.032, 0);
-    [
-      [0, 0.25, 0],
-      [0.195, 0, 0],
-      [-0.195, 0, 0],
-      [0, -0.25, 0],
-    ].forEach(([x, y, z]) => {
-      const d = new THREE.Mesh(dGeo, diamondMat);
-      d.position.set(x, y, z);
-      group.add(d);
+    // 正面高清拍立得照片
+    const frontMat = new THREE.MeshBasicMaterial({
+      map: photoTex,
+      side: THREE.FrontSide,
     });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), frontMat);
+    front.position.z = 0.011;
 
-    // 底部纤巧红宝石水滴小坠
-    const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), rubyMat);
-    drop.scale.set(0.72, 1.35, 0.72);
-    drop.position.y = -0.33;
-    group.add(drop);
+    // 背面暗黑烫金卡纸底板
+    const backMat = new THREE.MeshStandardMaterial({
+      color: 0x1d161b,
+      roughness: 0.55,
+      metalness: 0.35,
+    });
+    const frameBody = new THREE.Mesh(new THREE.BoxGeometry(cardW + 0.02, cardH + 0.02, 0.02), backMat);
 
-    // 顶部精致金吊环
-    const bail = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 20), goldMat);
-    bail.position.y = 0.31;
-    group.add(bail);
+    // 顶部香槟金挂环与精致金丝夹扣
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xf1cb81,
+      emissive: 0x3b2609,
+      emissiveIntensity: 0.45,
+      metalness: 0.92,
+      roughness: 0.18,
+    });
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.036), goldMat);
+    clip.position.y = cardH * 0.5 + 0.02;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 20), goldMat);
+    ring.position.y = cardH * 0.5 + 0.085;
 
+    group.add(frameBody, front, clip, ring);
     return group;
   }
 
@@ -896,6 +823,15 @@ export class HeroChristmasTree {
     this.burstAge = 0.0;
   }
 
+  setScattered(scattered) {
+    const next = Boolean(scattered);
+    if (this.isScattered === next) return false;
+    this.isScattered = next;
+    this.targetMorph = this.isScattered ? 1.0 : 0.0;
+    this.triggerBurst();
+    return true;
+  }
+
   toggleScatter() {
     this.isScattered = !this.isScattered;
     this.targetMorph = this.isScattered ? 1.0 : 0.0;
@@ -903,7 +839,7 @@ export class HeroChristmasTree {
     return this.isScattered;
   }
 
-  attachOrnament(type, worldHitPoint) {
+  attachPhotoOrnament(image, worldHitPoint) {
     this.triggerBurst(worldHitPoint);
 
     const openSlots = this.anchorSlots.filter((s) => !s.occupied);
@@ -917,19 +853,21 @@ export class HeroChristmasTree {
     }
 
     let bestSlot = openSlots[0];
-    let bestDist = Infinity;
-    const tmpWorld = new THREE.Vector3();
-    openSlots.forEach((slot) => {
-      slot.node.getWorldPosition(tmpWorld);
-      const d = tmpWorld.distanceTo(worldHitPoint);
-      if (d < bestDist) {
-        bestDist = d;
-        bestSlot = slot;
-      }
-    });
+    if (worldHitPoint) {
+      let bestDist = Infinity;
+      const tmpWorld = new THREE.Vector3();
+      openSlots.forEach((slot) => {
+        slot.node.getWorldPosition(tmpWorld);
+        const d = tmpWorld.distanceTo(worldHitPoint);
+        if (d < bestDist) {
+          bestDist = d;
+          bestSlot = slot;
+        }
+      });
+    }
 
     bestSlot.occupied = true;
-    const mesh = this._createLuxuryOrnament(type);
+    const mesh = this._createPhotoOrnament(image);
     mesh.scale.setScalar(0.001);
     bestSlot.node.add(mesh);
 
@@ -949,7 +887,7 @@ export class HeroChristmasTree {
     };
   }
 
-  attachOrnamentAuto(type, camera) {
+  attachPhotoOrnamentAuto(image, camera) {
     const openSlots = this.anchorSlots.filter((s) => !s.occupied);
     if (openSlots.length === 0) {
       this.triggerBurst();
@@ -975,7 +913,19 @@ export class HeroChristmasTree {
     });
 
     chosen.node.getWorldPosition(tmpWorld);
-    return this.attachOrnament(type, tmpWorld);
+    return this.attachPhotoOrnament(image, tmpWorld);
+  }
+
+  clearPhotoOrnaments() {
+    for (const slot of this.anchorSlots) {
+      if (slot.occupied && slot.node.children.length > 0) {
+        while (slot.node.children.length > 0) {
+          slot.node.remove(slot.node.children[0]);
+        }
+        slot.occupied = false;
+      }
+    }
+    this.springAnimations = [];
   }
 
   update(dt, elapsed, camera) {
