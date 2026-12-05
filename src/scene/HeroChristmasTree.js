@@ -763,14 +763,14 @@ export class HeroChristmasTree {
   }
 
   _buildAnchorSlots() {
-    // 精选 6 个高低错落的黄金视觉挂位（正面主视角错落绝不重叠，360° 环视均衡优雅）
+    // 全部 6 个精选挂位均排布在圣诞树正面（+Z 面向观众）呈金字塔错落构图，每张都在树前面清晰可见
     const curatedSpots = [
-      { y: 1.95, r: 2.52, angle: Math.PI * 0.66 }, // 1. 下层左前黄金位
-      { y: 2.58, r: 2.22, angle: Math.PI * 0.28 }, // 2. 中下层右前黄金位
-      { y: 3.52, r: 1.86, angle: Math.PI * 0.56 }, // 3. 中层正前偏左主焦点
-      { y: 4.88, r: 1.32, angle: Math.PI * 0.36 }, // 4. 上层星光下点睛位
-      { y: 3.12, r: 2.02, angle: Math.PI * 1.14 }, // 5. 左后侧翼环绕位
-      { y: 4.18, r: 1.62, angle: -Math.PI * 0.16 }, // 6. 右后侧翼环绕位
+      { y: 2.75, r: 2.32, angle: Math.PI * 0.5 },  // 1. 中下正前黄金 C 位
+      { y: 1.82, r: 2.62, angle: Math.PI * 0.72 }, // 2. 下层左前
+      { y: 1.86, r: 2.62, angle: Math.PI * 0.28 }, // 3. 下层右前
+      { y: 3.78, r: 1.96, angle: Math.PI * 0.68 }, // 4. 中上左前
+      { y: 3.82, r: 1.96, angle: Math.PI * 0.32 }, // 5. 中上右前
+      { y: 4.92, r: 1.46, angle: Math.PI * 0.5 },  // 6. 上层正前星冠位
     ];
 
     curatedSpots.forEach((spot, i) => {
