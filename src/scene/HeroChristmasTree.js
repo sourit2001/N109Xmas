@@ -763,47 +763,43 @@ export class HeroChristmasTree {
   }
 
   _buildAnchorSlots() {
-    // 放置在圣诞树粒子外围一圈，确保每张照片都清晰悬浮于外侧不被遮挡
-    const rows = [
-      { y: 1.5, r: 2.68, count: 4 },
-      { y: 2.58, r: 2.26, count: 4 },
-      { y: 3.62, r: 1.84, count: 3 },
-      { y: 4.6, r: 1.4, count: 2 },
-      { y: 5.45, r: 1.0, count: 2 },
+    // 精选 6 个高低错落的黄金视觉挂位（正面主视角错落绝不重叠，360° 环视均衡优雅）
+    const curatedSpots = [
+      { y: 1.95, r: 2.52, angle: Math.PI * 0.66 }, // 1. 下层左前黄金位
+      { y: 2.58, r: 2.22, angle: Math.PI * 0.28 }, // 2. 中下层右前黄金位
+      { y: 3.52, r: 1.86, angle: Math.PI * 0.56 }, // 3. 中层正前偏左主焦点
+      { y: 4.88, r: 1.32, angle: Math.PI * 0.36 }, // 4. 上层星光下点睛位
+      { y: 3.12, r: 2.02, angle: Math.PI * 1.14 }, // 5. 左后侧翼环绕位
+      { y: 4.18, r: 1.62, angle: -Math.PI * 0.16 }, // 6. 右后侧翼环绕位
     ];
 
-    let idx = 1;
-    rows.forEach((row, rIdx) => {
-      for (let i = 0; i < row.count; i += 1) {
-        const angle = (i / row.count) * Math.PI * 2 + rIdx * 0.55;
-        const treePos = new THREE.Vector3(
-          Math.cos(angle) * row.r,
-          row.y,
-          Math.sin(angle) * row.r,
-        );
+    curatedSpots.forEach((spot, i) => {
+      const treePos = new THREE.Vector3(
+        Math.cos(spot.angle) * spot.r,
+        spot.y,
+        Math.sin(spot.angle) * spot.r,
+      );
 
-        const cTheta = Math.random() * Math.PI * 2;
-        const chaosPos = new THREE.Vector3(
-          Math.cos(cTheta) * (4.2 + Math.random() * 3.2),
-          2.2 + Math.random() * 4.2,
-          Math.sin(cTheta) * (4.2 + Math.random() * 3.2),
-        );
+      const cTheta = spot.angle + (i % 2 === 0 ? 0.35 : -0.35);
+      const chaosPos = new THREE.Vector3(
+        Math.cos(cTheta) * (4.4 + (i % 3) * 1.1),
+        2.3 + (i % 3) * 1.25,
+        Math.sin(cTheta) * (4.4 + (i % 3) * 1.1),
+      );
 
-        const slotNode = new THREE.Object3D();
-        slotNode.name = `Anchor_${String(idx).padStart(2, '0')}`;
-        slotNode.position.copy(treePos);
-        this.group.add(slotNode);
+      const slotNode = new THREE.Object3D();
+      slotNode.name = `Anchor_${String(i + 1).padStart(2, '0')}`;
+      slotNode.position.copy(treePos);
+      this.group.add(slotNode);
 
-        this.anchorSlots.push({
-          name: slotNode.name,
-          node: slotNode,
-          treePos,
-          chaosPos,
-          occupied: false,
-          phase: Math.random() * Math.PI * 2,
-        });
-        idx += 1;
-      }
+      this.anchorSlots.push({
+        name: slotNode.name,
+        node: slotNode,
+        treePos,
+        chaosPos,
+        occupied: false,
+        phase: i * 1.1,
+      });
     });
   }
 
@@ -900,10 +896,9 @@ export class HeroChristmasTree {
   }
 
   attachPhotoOrnament(image, worldHitPoint, photoUrl) {
-    this.triggerBurst(worldHitPoint);
-
     const openSlots = this.anchorSlots.filter((s) => !s.occupied);
     if (openSlots.length === 0) {
+      this.triggerBurst(worldHitPoint);
       return {
         placed: this.anchorSlots.length,
         total: this.anchorSlots.length,
@@ -912,19 +907,11 @@ export class HeroChristmasTree {
       };
     }
 
-    let bestSlot = openSlots[0];
-    if (worldHitPoint) {
-      let bestDist = Infinity;
-      const tmpWorld = new THREE.Vector3();
-      openSlots.forEach((slot) => {
-        slot.node.getWorldPosition(tmpWorld);
-        const d = tmpWorld.distanceTo(worldHitPoint);
-        if (d < bestDist) {
-          bestDist = d;
-          bestSlot = slot;
-        }
-      });
-    }
+    // 严格按精选的 6 个黄金构图顺序依次挂上，确保始终错落美观不拥挤
+    const bestSlot = openSlots[0];
+    const burstPos = new THREE.Vector3();
+    bestSlot.node.getWorldPosition(burstPos);
+    this.triggerBurst(burstPos);
 
     bestSlot.occupied = true;
     const mesh = this._createPhotoOrnament(image, photoUrl);
@@ -947,33 +934,8 @@ export class HeroChristmasTree {
     };
   }
 
-  attachPhotoOrnamentAuto(image, camera, photoUrl) {
-    const openSlots = this.anchorSlots.filter((s) => !s.occupied);
-    if (openSlots.length === 0) {
-      this.triggerBurst();
-      return {
-        placed: this.anchorSlots.length,
-        total: this.anchorSlots.length,
-        isFull: true,
-        newlyAdded: false,
-      };
-    }
-
-    const camPos = camera ? camera.position : new THREE.Vector3(0, 3.2, 11);
-    let chosen = openSlots[0];
-    let bestScore = Infinity;
-    const tmpWorld = new THREE.Vector3();
-    openSlots.forEach((slot) => {
-      slot.node.getWorldPosition(tmpWorld);
-      const dist = tmpWorld.distanceTo(camPos);
-      if (dist < bestScore) {
-        bestScore = dist;
-        chosen = slot;
-      }
-    });
-
-    chosen.node.getWorldPosition(tmpWorld);
-    return this.attachPhotoOrnament(image, tmpWorld, photoUrl);
+  attachPhotoOrnamentAuto(image, _camera, photoUrl) {
+    return this.attachPhotoOrnament(image, null, photoUrl);
   }
 
   clearPhotoOrnaments() {

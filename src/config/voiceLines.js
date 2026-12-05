@@ -67,7 +67,7 @@ export const VOICE_LINES = {
     {
       id: 'tree_full_01',
       speaker: '秦彻',
-      text: '“十五张照片全挂满了。退后两步看看——这棵树上留下的，可都是今年平安夜最值钱的藏品。”',
+      text: '“六张照片全挂满了。退后两步看看——这棵树上留下的，可都是今年平安夜最值钱的藏品。”',
       audioPath: 'audio/voice/sylus_tree_full.mp3', // [替换为实际语音文件]
       affectionDelta: 8,
       durationFallback: 5400,
