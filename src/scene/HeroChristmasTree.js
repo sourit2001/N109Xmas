@@ -141,52 +141,105 @@ export class HeroChristmasTree {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const baseHalo = new THREE.Mesh(new THREE.CircleGeometry(3.15, 64), this.baseHaloMat);
+    const baseHalo = new THREE.Mesh(new THREE.CircleGeometry(3.65, 64), this.baseHaloMat);
     baseHalo.rotation.x = -Math.PI / 2;
     baseHalo.position.y = 0.02;
     this.group.add(baseHalo);
 
     this.giftGroup = new THREE.Group();
     const boxMats = [
-      new THREE.MeshStandardMaterial({ color: 0x7e1124, roughness: 0.65, metalness: 0.1 }),
-      new THREE.MeshStandardMaterial({ color: 0x15131a, roughness: 0.45, metalness: 0.25 }),
-      new THREE.MeshStandardMaterial({ color: 0xc29852, roughness: 0.3, metalness: 0.82 }),
+      new THREE.MeshStandardMaterial({ color: 0x7e1124, roughness: 0.62, metalness: 0.12 }), // 丝绒酒红
+      new THREE.MeshStandardMaterial({ color: 0x15131a, roughness: 0.42, metalness: 0.28 }), // 暗夜黑曜石
+      new THREE.MeshStandardMaterial({ color: 0xc29852, roughness: 0.28, metalness: 0.84 }), // 香槟鎏金
+      new THREE.MeshStandardMaterial({ color: 0x4b0b18, roughness: 0.58, metalness: 0.16 }), // 深勃艮第红
+      new THREE.MeshStandardMaterial({ color: 0xefe5d6, roughness: 0.48, metalness: 0.15 }), // 象牙白缎面
     ];
-    const ribbonMat = new THREE.MeshStandardMaterial({
+    const goldRibbonMat = new THREE.MeshStandardMaterial({
       color: 0xf2d28b,
       roughness: 0.22,
       metalness: 0.9,
     });
+    const crimsonRibbonMat = new THREE.MeshStandardMaterial({
+      color: 0xa6132d,
+      roughness: 0.35,
+      metalness: 0.35,
+    });
 
-    for (let i = 0; i < 14; i += 1) {
-      const a = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
-      const dist = 2.08 + (i % 3) * 0.28 + Math.random() * 0.16;
-      const w = 0.34 + Math.random() * 0.22;
-      const h = 0.26 + Math.random() * 0.22;
-      const d = 0.34 + Math.random() * 0.22;
-
+    const addGiftBox = (x, y, z, w, h, d, rotY, matIdx) => {
       const gift = new THREE.Group();
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMats[i % boxMats.length]);
-      box.position.y = h * 0.5;
-      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.014, h + 0.014, 0.045), ribbonMat);
-      rib1.position.y = h * 0.5;
-      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.045, h + 0.014, d + 0.014), ribbonMat);
-      rib2.position.y = h * 0.5;
-      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 6, 14), ribbonMat);
-      bow.position.y = h + 0.025;
-      bow.rotation.x = Math.PI / 2;
+      const mat = boxMats[matIdx % boxMats.length];
+      const useCrimsonRibbon = matIdx % boxMats.length === 2 || matIdx % boxMats.length === 4;
+      const ribMat = useCrimsonRibbon ? crimsonRibbonMat : goldRibbonMat;
 
-      gift.add(box, rib1, rib2, bow);
-      gift.position.set(Math.cos(a) * dist, 0.015, Math.sin(a) * dist);
-      gift.rotation.y = a + Math.random() * 0.6;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      box.position.y = h * 0.5;
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.016, h + 0.016, 0.048), ribMat);
+      rib1.position.y = h * 0.5;
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.048, h + 0.016, d + 0.016), ribMat);
+      rib2.position.y = h * 0.5;
+
+      // 立体交叉双环蝴蝶结
+      const bow1 = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.015, 6, 14), ribMat);
+      bow1.position.set(-0.032, h + 0.03, 0);
+      bow1.rotation.set(Math.PI * 0.35, 0.3, 0.45);
+      const bow2 = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.015, 6, 14), ribMat);
+      bow2.position.set(0.032, h + 0.03, 0);
+      bow2.rotation.set(Math.PI * 0.35, -0.3, -0.45);
+
+      gift.add(box, rib1, rib2, bow1, bow2);
+      gift.position.set(x, y, z);
+      gift.rotation.y = rotY;
       this.giftGroup.add(gift);
+    };
+
+    // 第一圈：内圈 16 个饱满大礼盒（紧贴树底铺满）
+    const innerBoxes = [];
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+      const dist = 1.68 + (i % 3) * 0.24 + Math.random() * 0.14;
+      const w = 0.44 + Math.random() * 0.28;
+      const h = 0.34 + Math.random() * 0.28;
+      const d = 0.44 + Math.random() * 0.28;
+      const x = Math.cos(a) * dist;
+      const z = Math.sin(a) * dist;
+      const rotY = a + Math.random() * 0.8;
+      addGiftBox(x, 0.015, z, w, h, d, rotY, i);
+      innerBoxes.push({ x, z, h, a, i });
+    }
+
+    // 第二圈：外圈 22 个错落中/小礼盒（向外自然延伸，视觉上满满当当）
+    for (let i = 0; i < 22; i += 1) {
+      const a = (i / 22) * Math.PI * 2 + 0.14 + (Math.random() - 0.5) * 0.18;
+      const dist = 2.42 + (i % 3) * 0.32 + Math.random() * 0.24;
+      const w = 0.3 + Math.random() * 0.28;
+      const h = 0.22 + Math.random() * 0.26;
+      const d = 0.3 + Math.random() * 0.28;
+      addGiftBox(Math.cos(a) * dist, 0.015, Math.sin(a) * dist, w, h, d, a + Math.random() * 1.1, i + 2);
+    }
+
+    // 第三层：叠放在大礼盒顶部的 10 个精致小礼盒（形成立体礼物小山）
+    for (let k = 0; k < 10; k += 1) {
+      const base = innerBoxes[Math.floor((k * innerBoxes.length) / 10)];
+      const w = 0.24 + Math.random() * 0.18;
+      const h = 0.2 + Math.random() * 0.16;
+      const d = 0.24 + Math.random() * 0.18;
+      addGiftBox(
+        base.x + (Math.random() - 0.5) * 0.12,
+        base.h + 0.015,
+        base.z + (Math.random() - 0.5) * 0.12,
+        w,
+        h,
+        d,
+        base.a + 0.7 + Math.random() * 0.9,
+        k + 1,
+      );
     }
 
     const giftHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.0, 3.0, 0.65, 24),
+      new THREE.CylinderGeometry(3.55, 3.55, 0.85, 24),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
-    giftHit.position.y = 0.32;
+    giftHit.position.y = 0.42;
     giftHit.userData.interactiveId = 'GIFT_BOX';
     giftHit.userData.label = '礼盒 · 拆礼物';
     this.giftHitProxy = giftHit;
