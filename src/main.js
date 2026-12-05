@@ -59,11 +59,7 @@ const btnPhotoClear = document.getElementById('btn-photo-clear');
 const photoTrayEl = document.getElementById('photo-tray');
 const btnGestureToggle = document.getElementById('btn-gesture-toggle');
 const gestureBtnLabelEl = document.getElementById('gesture-btn-label');
-const gesturePreviewEl = document.getElementById('gesture-preview');
 const gestureVideoEl = document.getElementById('gesture-video');
-const gestureCanvasEl = document.getElementById('gesture-canvas');
-const gestureStatusEl = document.getElementById('gesture-status');
-const btnGestureClose = document.getElementById('btn-gesture-close');
 const btnAutoRotate = document.getElementById('btn-autorotate');
 const autorotateLabelEl = document.getElementById('autorotate-label');
 const btnScatterToggle = document.getElementById('btn-scatter-toggle');
@@ -803,9 +799,13 @@ btnPhotoClear.addEventListener('click', () => {
 
 const gestureController = new HandGestureController({
   videoEl: gestureVideoEl,
-  canvasEl: gestureCanvasEl,
+  canvasEl: null,
   onStatus: (text) => {
-    gestureStatusEl.textContent = text;
+    if (text.includes('加载')) {
+      gestureBtnLabelEl.textContent = '模型加载…';
+    } else if (text.includes('权限')) {
+      gestureBtnLabelEl.textContent = '手势控制';
+    }
   },
   onGesture: (gesture) => {
     const wantScatter = gesture === 'open';
@@ -822,19 +822,19 @@ async function setGestureControlEnabled(enabled) {
   if (!enabled) {
     gestureController.stop();
     state.gestureEnabled = false;
-    gesturePreviewEl.classList.add('hidden');
     btnGestureToggle.classList.remove('dock-btn-gold');
     gestureBtnLabelEl.textContent = '手势控制';
     return;
   }
 
   await audioManager.unlock();
-  gesturePreviewEl.classList.remove('hidden');
   btnGestureToggle.classList.add('dock-btn-gold');
-  gestureBtnLabelEl.textContent = '关闭手势';
+  gestureBtnLabelEl.textContent = '启动中…';
   const ok = await gestureController.start();
   state.gestureEnabled = ok;
-  if (!ok) {
+  if (ok) {
+    gestureBtnLabelEl.textContent = '手势已开';
+  } else {
     btnGestureToggle.classList.remove('dock-btn-gold');
     gestureBtnLabelEl.textContent = '手势控制';
   }
@@ -842,10 +842,6 @@ async function setGestureControlEnabled(enabled) {
 
 btnGestureToggle.addEventListener('click', () => {
   setGestureControlEnabled(!state.gestureEnabled);
-});
-
-btnGestureClose.addEventListener('click', () => {
-  setGestureControlEnabled(false);
 });
 
 btnAutoRotate.addEventListener('click', () => {

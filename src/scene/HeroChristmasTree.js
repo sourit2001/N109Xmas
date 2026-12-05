@@ -69,10 +69,10 @@ export class HeroChristmasTree {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 居中裁切绘制用户照片（cover）
-    const pad = 28;
+    // 居中裁切绘制用户照片（cover，细边高占比更清晰）
+    const pad = 20;
     const photoW = w - pad * 2;
-    const photoH = 472;
+    const photoH = 508;
     ctx.save();
     ctx.beginPath();
     ctx.rect(pad, pad, photoW, photoH);
@@ -709,12 +709,13 @@ export class HeroChristmasTree {
   }
 
   _buildAnchorSlots() {
+    // 放置在圣诞树粒子外围一圈，确保每张照片都清晰悬浮于外侧不被遮挡
     const rows = [
-      { y: 1.35, r: 1.9, count: 4 },
-      { y: 2.38, r: 1.56, count: 4 },
-      { y: 3.42, r: 1.2, count: 3 },
-      { y: 4.42, r: 0.85, count: 2 },
-      { y: 5.32, r: 0.52, count: 2 },
+      { y: 1.5, r: 2.68, count: 4 },
+      { y: 2.58, r: 2.26, count: 4 },
+      { y: 3.62, r: 1.84, count: 3 },
+      { y: 4.6, r: 1.4, count: 2 },
+      { y: 5.45, r: 1.0, count: 2 },
     ];
 
     let idx = 1;
@@ -765,8 +766,8 @@ export class HeroChristmasTree {
     const group = new THREE.Group();
     group.rotation.order = 'YXZ';
 
-    const cardW = 0.62;
-    const cardH = 0.75;
+    const cardW = 1.16;
+    const cardH = 1.4;
     const photoTex = this._createPhotoFrameTexture(image);
 
     // 正面高清拍立得照片
@@ -775,7 +776,7 @@ export class HeroChristmasTree {
       side: THREE.FrontSide,
     });
     const front = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), frontMat);
-    front.position.z = 0.011;
+    front.position.z = 0.015;
 
     // 背面暗黑烫金卡纸底板
     const backMat = new THREE.MeshStandardMaterial({
@@ -783,7 +784,7 @@ export class HeroChristmasTree {
       roughness: 0.55,
       metalness: 0.35,
     });
-    const frameBody = new THREE.Mesh(new THREE.BoxGeometry(cardW + 0.02, cardH + 0.02, 0.02), backMat);
+    const frameBody = new THREE.Mesh(new THREE.BoxGeometry(cardW + 0.03, cardH + 0.03, 0.026), backMat);
 
     // 顶部香槟金挂环与精致金丝夹扣
     const goldMat = new THREE.MeshStandardMaterial({
@@ -793,10 +794,10 @@ export class HeroChristmasTree {
       metalness: 0.92,
       roughness: 0.18,
     });
-    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.036), goldMat);
-    clip.position.y = cardH * 0.5 + 0.02;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 20), goldMat);
-    ring.position.y = cardH * 0.5 + 0.085;
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.048), goldMat);
+    clip.position.y = cardH * 0.5 + 0.028;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.016, 8, 20), goldMat);
+    ring.position.y = cardH * 0.5 + 0.125;
 
     group.add(frameBody, front, clip, ring);
     return group;

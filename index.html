@@ -142,18 +142,8 @@
         </div>
       </aside>
 
-      <!-- 左下角摄像头手势控制预览浮窗 -->
-      <div id="gesture-preview" class="gesture-preview glass-panel hidden">
-        <div class="gesture-preview-head">
-          <span>🖐 手势控制</span>
-          <button id="btn-gesture-close" class="gesture-close-btn" aria-label="关闭手势控制">✕</button>
-        </div>
-        <div class="gesture-video-wrap">
-          <video id="gesture-video" playsinline muted></video>
-          <canvas id="gesture-canvas" width="220" height="165"></canvas>
-        </div>
-        <div id="gesture-status" class="gesture-status">准备开启摄像头…</div>
-      </div>
+      <!-- 后台静默手势识别视频流（界面无遮挡） -->
+      <video id="gesture-video" class="gesture-hidden-video" playsinline muted></video>
 
       <!-- 底部居中电影字幕条（仅说话时出现） -->
       <section id="dialogue-bubble" class="dialogue-bubble glass-panel hidden" aria-live="polite">

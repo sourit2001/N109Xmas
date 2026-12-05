@@ -524,76 +524,15 @@ body {
   box-shadow: 0 0 12px rgba(242, 200, 121, 0.65);
 }
 
-/* 左下角摄像头手势预览窗 */
-.gesture-preview {
+/* 后台静默手势视频元素（不显示任何框） */
+.gesture-hidden-video {
   position: fixed;
-  left: 18px;
-  bottom: 18px;
-  z-index: 25;
-  width: 236px;
-  padding: 8px;
-  border-radius: 14px;
-  pointer-events: auto;
-  border: 1px solid rgba(216, 175, 108, 0.42);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-}
-
-.gesture-preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--gold-bright);
-  letter-spacing: 0.05em;
-  margin-bottom: 6px;
-}
-
-.gesture-close-btn {
-  background: transparent;
-  border: none;
-  color: rgba(243, 225, 196, 0.72);
-  cursor: pointer;
-  font-size: 13px;
-  line-height: 1;
-  padding: 2px 4px;
-}
-
-.gesture-close-btn:hover {
-  color: var(--gold-bright);
-}
-
-.gesture-video-wrap {
-  position: relative;
-  width: 220px;
-  height: 165px;
-  border-radius: 9px;
-  overflow: hidden;
-  background: #09070b;
-  border: 1px solid rgba(216, 175, 108, 0.25);
-}
-
-.gesture-video-wrap video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scaleX(-1);
-  opacity: 0.85;
-}
-
-.gesture-video-wrap canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  left: -9999px;
+  top: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
   pointer-events: none;
-}
-
-.gesture-status {
-  margin-top: 6px;
-  font-size: 11px;
-  color: rgba(242, 226, 200, 0.86);
-  text-align: center;
-  line-height: 1.35;
 }
 
 /* 悬停提示（纯透明微光悬浮） */
