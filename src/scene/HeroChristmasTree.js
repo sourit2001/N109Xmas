@@ -40,6 +40,7 @@ export class HeroChristmasTree {
 
     this.anchorSlots = [];
     this.springAnimations = [];
+    this.photoMeshes = [];
 
     this._rubyTransforms = [];
     this._goldTransforms = [];
@@ -762,7 +763,7 @@ export class HeroChristmasTree {
     this.group.add(this.hitProxy);
   }
 
-  _createPhotoOrnament(image) {
+  _createPhotoOrnament(image, photoUrl) {
     const group = new THREE.Group();
     group.rotation.order = 'YXZ';
 
@@ -777,6 +778,8 @@ export class HeroChristmasTree {
     });
     const front = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), frontMat);
     front.position.z = 0.015;
+    front.userData.photoUrl = photoUrl || image.src;
+    front.userData.label = '查看照片';
 
     // 背面暗黑烫金卡纸底板
     const backMat = new THREE.MeshStandardMaterial({
@@ -785,6 +788,8 @@ export class HeroChristmasTree {
       metalness: 0.35,
     });
     const frameBody = new THREE.Mesh(new THREE.BoxGeometry(cardW + 0.03, cardH + 0.03, 0.026), backMat);
+    frameBody.userData.photoUrl = photoUrl || image.src;
+    frameBody.userData.label = '查看照片';
 
     // 顶部香槟金挂环与精致金丝夹扣
     const goldMat = new THREE.MeshStandardMaterial({
@@ -800,6 +805,7 @@ export class HeroChristmasTree {
     ring.position.y = cardH * 0.5 + 0.125;
 
     group.add(frameBody, front, clip, ring);
+    this.photoMeshes.push(front, frameBody);
     return group;
   }
 
@@ -840,7 +846,7 @@ export class HeroChristmasTree {
     return this.isScattered;
   }
 
-  attachPhotoOrnament(image, worldHitPoint) {
+  attachPhotoOrnament(image, worldHitPoint, photoUrl) {
     this.triggerBurst(worldHitPoint);
 
     const openSlots = this.anchorSlots.filter((s) => !s.occupied);
@@ -868,7 +874,7 @@ export class HeroChristmasTree {
     }
 
     bestSlot.occupied = true;
-    const mesh = this._createPhotoOrnament(image);
+    const mesh = this._createPhotoOrnament(image, photoUrl);
     mesh.scale.setScalar(0.001);
     bestSlot.node.add(mesh);
 
@@ -888,7 +894,7 @@ export class HeroChristmasTree {
     };
   }
 
-  attachPhotoOrnamentAuto(image, camera) {
+  attachPhotoOrnamentAuto(image, camera, photoUrl) {
     const openSlots = this.anchorSlots.filter((s) => !s.occupied);
     if (openSlots.length === 0) {
       this.triggerBurst();
@@ -914,7 +920,7 @@ export class HeroChristmasTree {
     });
 
     chosen.node.getWorldPosition(tmpWorld);
-    return this.attachPhotoOrnament(image, tmpWorld);
+    return this.attachPhotoOrnament(image, tmpWorld, photoUrl);
   }
 
   clearPhotoOrnaments() {
@@ -926,6 +932,7 @@ export class HeroChristmasTree {
         slot.occupied = false;
       }
     }
+    this.photoMeshes = [];
     this.springAnimations = [];
   }
 

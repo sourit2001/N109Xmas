@@ -125,7 +125,7 @@
                 <span>🕯</span>
                 <span id="mood-label">暖金</span>
               </button>
-              <button id="btn-bgm-mute" class="pill-btn active" title="背景音乐开关">
+              <button id="btn-bgm-mute" class="pill-btn" title="背景音乐开关（可在黑胶唱片机自选本地音乐）">
                 <span class="dot"></span>
                 <span>乐曲</span>
               </button>
@@ -184,7 +184,7 @@
         <h3>暗夜黑胶唱片机</h3>
 
         <div class="vinyl-stage">
-          <div id="vinyl-disc" class="vinyl-disc spinning">
+          <div id="vinyl-disc" class="vinyl-disc">
             <div class="vinyl-grooves"></div>
             <div class="vinyl-label">
               <span>N109</span>
@@ -196,8 +196,8 @@
         </div>
 
         <div class="vinyl-now-playing">
-          <span class="vinyl-status-label">正在播放</span>
-          <strong id="vinyl-track-name">内置圣诞八音盒联奏</strong>
+          <span class="vinyl-status-label">黑胶状态</span>
+          <strong id="vinyl-track-name">未放入黑胶唱片</strong>
         </div>
 
         <input id="bgm-file-input" type="file" accept="audio/*" class="hidden" />
@@ -205,11 +205,19 @@
         <div class="vinyl-actions">
           <button id="btn-vinyl-upload" class="btn-gold">💿 放入自己的音乐 (MP3 / WAV)</button>
           <div class="vinyl-sub-actions">
-            <button id="btn-vinyl-play-toggle" class="dock-btn">⏸ 暂停乐曲</button>
-            <button id="btn-vinyl-restore" class="dock-btn">↺ 切回内置圣诞乐曲</button>
+            <button id="btn-vinyl-play-toggle" class="dock-btn">▶ 播放乐曲</button>
+            <button id="btn-vinyl-restore" class="dock-btn">⏹ 停止唱片</button>
           </div>
         </div>
         <p class="vinyl-hint">本地音频仅在浏览器内播放，不会上传；秦彻说话时自动触发 15% 柔和闪避。</p>
+      </div>
+    </div>
+
+    <!-- 圣诞树照片放大查看灯箱 -->
+    <div id="photo-viewer-modal" class="polaroid-modal hidden" role="dialog" aria-modal="true">
+      <div class="photo-viewer-sheet glass-panel">
+        <button id="btn-photo-viewer-close" class="modal-close" aria-label="关闭">✕</button>
+        <img id="photo-viewer-img" class="photo-viewer-img" alt="圣诞树照片大图" />
       </div>
     </div>
 

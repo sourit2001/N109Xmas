@@ -14,7 +14,7 @@ export class AudioManager {
     this.ctx = null;
     this.isUnlocked = false;
 
-    this.bgmMuted = false;
+    this.bgmMuted = true;
     this.ambientMuted = false;
     this.sfxMuted = false;
     this.fireLevel = 2; // 1: 低火, 2: 中火, 3: 旺火
@@ -39,9 +39,9 @@ export class AudioManager {
     // 真实乌鸦录音解码缓冲（零延迟播放）
     this.crowBuffer = null;
 
-    // 用户自定义黑胶 BGM
+    // 用户自定义黑胶 BGM（默认静默，不播放合成音乐）
     this.customBgmUrl = null;
-    this.customBgmTrackName = '内置圣诞八音盒联奏';
+    this.customBgmTrackName = '未放入黑胶唱片';
     this.isCustomBgm = false;
   }
 
@@ -70,8 +70,7 @@ export class AudioManager {
       }
       this.isUnlocked = true;
 
-      // 优先尝试加载用户放入的真实 MP3，失败则无感降级为内置 Web Audio 氛围音
-      this._initLoopTrack('bgm', AMBIENT_AUDIO_CONFIG.bgm.path);
+      // 仅启动真实壁炉白噪音循环（默认不播放合成音乐，由用户在黑胶唱片机自行选曲）
       this._initLoopTrack('fireplace', AMBIENT_AUDIO_CONFIG.fireplace.path);
     } catch {
       this.isUnlocked = true;
@@ -155,6 +154,10 @@ export class AudioManager {
   }
 
   toggleBgmMute() {
+    if (!this.bgmEl) {
+      this.bgmMuted = true;
+      return this.bgmMuted;
+    }
     this.bgmMuted = !this.bgmMuted;
     this._applyGainsSmooth(0.15);
     return this.bgmMuted;
@@ -215,7 +218,7 @@ export class AudioManager {
   }
 
   /**
-   * 切回默认内置圣诞八音盒联奏
+   * 停止当前自定义黑胶唱片，恢复安静状态
    */
   restoreDefaultBgm() {
     if (this.bgmEl) {
@@ -232,10 +235,9 @@ export class AudioManager {
       this.customBgmUrl = null;
     }
     this.isCustomBgm = false;
-    this.customBgmTrackName = '内置圣诞八音盒联奏';
-    this.bgmMuted = false;
+    this.customBgmTrackName = '未放入黑胶唱片';
+    this.bgmMuted = true;
     this._applyGainsSmooth(0.2);
-    this._startSynthJazzLoop();
     return this.customBgmTrackName;
   }
 

@@ -524,6 +524,28 @@ body {
   box-shadow: 0 0 12px rgba(242, 200, 121, 0.65);
 }
 
+/* 圣诞树照片放大查看灯箱 */
+.photo-viewer-sheet {
+  position: relative;
+  max-width: min(86vw, 760px);
+  max-height: 86vh;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(216, 175, 108, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+}
+
+.photo-viewer-img {
+  max-width: calc(min(86vw, 760px) - 28px);
+  max-height: calc(86vh - 28px);
+  border-radius: 10px;
+  object-fit: contain;
+  display: block;
+}
+
 /* 后台静默手势视频元素（不显示任何框） */
 .gesture-hidden-video {
   position: fixed;

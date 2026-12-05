@@ -75,6 +75,9 @@ const polaroidModal = document.getElementById('polaroid-modal');
 const polaroidPreviewImg = document.getElementById('polaroid-preview-img');
 const btnPolaroidClose = document.getElementById('btn-polaroid-close');
 const btnPolaroidDownload = document.getElementById('btn-polaroid-download');
+const photoViewerModal = document.getElementById('photo-viewer-modal');
+const photoViewerImg = document.getElementById('photo-viewer-img');
+const btnPhotoViewerClose = document.getElementById('btn-photo-viewer-close');
 
 const giftModal = document.getElementById('gift-modal');
 const giftModalTag = document.getElementById('gift-modal-tag');
@@ -526,6 +529,12 @@ function renderPhotoTray() {
   });
 }
 
+function openPhotoViewer(url) {
+  if (!url) return;
+  photoViewerImg.src = url;
+  photoViewerModal.classList.remove('hidden');
+}
+
 function hangSelectedPhoto(worldHitPoint = null) {
   if (state.uploadedPhotos.length === 0) {
     photoOrnamentInput.click();
@@ -534,8 +543,8 @@ function hangSelectedPhoto(worldHitPoint = null) {
   const idx = Math.max(0, Math.min(state.selectedPhotoIdx, state.uploadedPhotos.length - 1));
   const chosen = state.uploadedPhotos[idx];
   const res = worldHitPoint
-    ? heroTree.attachPhotoOrnament(chosen.img, worldHitPoint)
-    : heroTree.attachPhotoOrnamentAuto(chosen.img, camera);
+    ? heroTree.attachPhotoOrnament(chosen.img, worldHitPoint, chosen.url)
+    : heroTree.attachPhotoOrnamentAuto(chosen.img, camera, chosen.url);
   handleOrnamentAttachResult(res);
 
   // 挂完后自动切到下一张照片，方便连续一张张挂上去
@@ -603,6 +612,23 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     heroTree.setHoverPoint(null);
   }
 
+  const photoHits = heroTree.photoMeshes.length > 0
+    ? raycaster.intersectObjects(heroTree.photoMeshes, false)
+    : [];
+  if (photoHits.length > 0) {
+    renderer.domElement.style.cursor = 'pointer';
+    hoverTooltip.textContent = '查看照片';
+    hoverTooltip.classList.remove('hidden');
+    const tipWidth = hoverTooltip.offsetWidth || 80;
+    const nearRightEdge = e.clientX + 24 + tipWidth > window.innerWidth;
+    hoverTooltip.style.transform = nearRightEdge
+      ? 'translate(calc(-100% - 16px), -50%)'
+      : 'translate(18px, -50%)';
+    hoverTooltip.style.left = `${e.clientX}px`;
+    hoverTooltip.style.top = `${Math.min(window.innerHeight - 24, Math.max(24, e.clientY))}px`;
+    return;
+  }
+
   const hits = raycaster.intersectObjects(interactiveRoots, false);
   if (hits.length > 0) {
     renderer.domElement.style.cursor = 'pointer';
@@ -646,6 +672,20 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
   updatePointer(e);
   raycaster.setFromCamera(pointer, camera);
+
+  // 优先检测是否点击了挂在圣诞树上的照片（点击放大查看）
+  const photoHits = heroTree.photoMeshes.length > 0
+    ? raycaster.intersectObjects(heroTree.photoMeshes, false)
+    : [];
+  if (photoHits.length > 0) {
+    const url = photoHits[0].object.userData.photoUrl;
+    if (url) {
+      audioManager.playSfx('chime');
+      openPhotoViewer(url);
+      return;
+    }
+  }
+
   const hits = raycaster.intersectObjects(interactiveRoots, false);
   if (hits.length === 0) return;
 
@@ -743,8 +783,22 @@ btnVinylRestore.addEventListener('click', async () => {
 });
 
 btnBgmMute.addEventListener('click', () => {
+  if (!audioManager.bgmEl) {
+    openVinylModal(false);
+    return;
+  }
   audioManager.toggleBgmMute();
   syncBgmUiState();
+});
+
+btnPhotoViewerClose.addEventListener('click', () => {
+  photoViewerModal.classList.add('hidden');
+});
+
+photoViewerModal.addEventListener('click', (e) => {
+  if (e.target === photoViewerModal) {
+    photoViewerModal.classList.add('hidden');
+  }
 });
 
 btnAmbientMute.addEventListener('click', () => {
