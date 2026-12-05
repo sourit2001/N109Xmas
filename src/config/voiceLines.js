@@ -35,12 +35,12 @@ export const VOICE_LINES = {
     },
   ],
 
-  // 1. 圣诞树装扮互动 (CHRISTMAS_TREE)
+  // 1. 圣诞树挂照片互动 (CHRISTMAS_TREE)
   CHRISTMAS_TREE: [
     {
       id: 'tree_01',
       speaker: '秦彻',
-      text: '“红宝石配深墨绿……眼光不错。看来这间冷清的客厅，终于有了点过节的样子。”',
+      text: '“挑的这张照片不错。挂在星光边上，这棵树总算有了点独一无二的纪念意义。”',
       audioPath: 'audio/voice/sylus_tree_01.mp3', // [替换为实际语音文件]
       affectionDelta: 4,
       durationFallback: 4800,
@@ -48,7 +48,7 @@ export const VOICE_LINES = {
     {
       id: 'tree_02',
       speaker: '秦彻',
-      text: '“挂这么高，够不着就直说。过来，我托你一把——或者我替你挂。”',
+      text: '“想把这张照片挂那么高？够不着就直说。过来，我托你一把——或者递给我，我替你挂。”',
       audioPath: 'audio/voice/sylus_tree_02.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4600,
@@ -56,7 +56,7 @@ export const VOICE_LINES = {
     {
       id: 'tree_03',
       speaker: '秦彻',
-      text: '“暗金齿轮和红宝石星芒？哼，你倒是把我的喜好摸得一清二楚。”',
+      text: '“一张接一张往树上挂……怎么，打算把珍藏的回忆，全都挂满整棵圣诞树？”',
       audioPath: 'audio/voice/sylus_tree_03.mp3', // [替换为实际语音文件]
       affectionDelta: 5,
       durationFallback: 4500,
@@ -67,7 +67,7 @@ export const VOICE_LINES = {
     {
       id: 'tree_full_01',
       speaker: '秦彻',
-      text: '“十五个挂点全满了。退后两步看看你的杰作——今年平安夜，你是这间屋子唯一的设计师。”',
+      text: '“十五张照片全挂满了。退后两步看看——这棵树上留下的，可都是今年平安夜最值钱的藏品。”',
       audioPath: 'audio/voice/sylus_tree_full.mp3', // [替换为实际语音文件]
       affectionDelta: 8,
       durationFallback: 5400,
