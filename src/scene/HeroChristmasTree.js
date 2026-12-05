@@ -812,7 +812,7 @@ export class HeroChristmasTree {
     this.group.add(this.hitProxy);
   }
 
-  _createPhotoOrnament(image, photoUrl) {
+  _createPhotoOrnament(image, photoUrl, slotName) {
     const group = new THREE.Group();
     group.rotation.order = 'YXZ';
 
@@ -828,6 +828,7 @@ export class HeroChristmasTree {
     const front = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), frontMat);
     front.position.z = 0.015;
     front.userData.photoUrl = photoUrl || image.src;
+    front.userData.slotName = slotName;
     front.userData.label = '查看照片';
 
     // 背面暗黑烫金卡纸底板
@@ -838,6 +839,7 @@ export class HeroChristmasTree {
     });
     const frameBody = new THREE.Mesh(new THREE.BoxGeometry(cardW + 0.03, cardH + 0.03, 0.026), backMat);
     frameBody.userData.photoUrl = photoUrl || image.src;
+    frameBody.userData.slotName = slotName;
     frameBody.userData.label = '查看照片';
 
     // 顶部香槟金挂环与精致金丝夹扣
@@ -914,7 +916,7 @@ export class HeroChristmasTree {
     this.triggerBurst(burstPos);
 
     bestSlot.occupied = true;
-    const mesh = this._createPhotoOrnament(image, photoUrl);
+    const mesh = this._createPhotoOrnament(image, photoUrl, bestSlot.name);
     mesh.scale.setScalar(0.001);
     bestSlot.node.add(mesh);
 
@@ -936,6 +938,31 @@ export class HeroChristmasTree {
 
   attachPhotoOrnamentAuto(image, _camera, photoUrl) {
     return this.attachPhotoOrnament(image, null, photoUrl);
+  }
+
+  removePhotoOrnament(slotName) {
+    const slot = this.anchorSlots.find((s) => s.name === slotName);
+    if (!slot || !slot.occupied) {
+      return {
+        placed: this.anchorSlots.filter((s) => s.occupied).length,
+        total: this.anchorSlots.length,
+        removed: false,
+      };
+    }
+
+    while (slot.node.children.length > 0) {
+      slot.node.remove(slot.node.children[0]);
+    }
+    slot.occupied = false;
+    this.photoMeshes = this.photoMeshes.filter((m) => m.userData.slotName !== slotName);
+    this.springAnimations = this.springAnimations.filter((a) => a.mesh.parent !== null);
+
+    const placed = this.anchorSlots.filter((s) => s.occupied).length;
+    return {
+      placed,
+      total: this.anchorSlots.length,
+      removed: true,
+    };
   }
 
   clearPhotoOrnaments() {

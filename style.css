@@ -528,22 +528,258 @@ body {
 .photo-viewer-sheet {
   position: relative;
   max-width: min(86vw, 760px);
-  max-height: 86vh;
-  padding: 14px;
+  max-height: 88vh;
+  padding: 14px 14px 16px;
   border-radius: 16px;
   border: 1px solid rgba(216, 175, 108, 0.48);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 12px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
 }
 
 .photo-viewer-img {
   max-width: calc(min(86vw, 760px) - 28px);
-  max-height: calc(86vh - 28px);
+  max-height: calc(84vh - 82px);
   border-radius: 10px;
   object-fit: contain;
   display: block;
+}
+
+.photo-viewer-actions {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.photo-remove-btn {
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 86, 106, 0.6);
+  background: rgba(96, 16, 30, 0.58);
+  color: #ffd7dc;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.photo-remove-btn:hover {
+  background: rgba(154, 24, 46, 0.82);
+  border-color: rgba(255, 138, 152, 0.85);
+}
+
+/* ============================================================================
+ * 右下角暗夜鎏金双层星环圆环菜单（Orbital Radial Ring Menu）
+ * ============================================================================ */
+.radial-dock {
+  position: fixed;
+  right: 46px;
+  bottom: 46px;
+  width: 0;
+  height: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+
+/* 同心暗金星轨装饰环 */
+.radial-orbit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.25);
+  opacity: 0;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+
+.radial-orbit.orbit-inner {
+  width: 276px;
+  height: 276px;
+  border: 1px dashed rgba(216, 175, 108, 0.28);
+  box-shadow: inset 0 0 24px rgba(216, 175, 108, 0.06);
+}
+
+.radial-orbit.orbit-outer {
+  width: 448px;
+  height: 448px;
+  border: 1px solid rgba(216, 175, 108, 0.18);
+  box-shadow: 0 0 36px rgba(216, 175, 108, 0.05);
+}
+
+.radial-dock.open .radial-orbit {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* 中心鎏金星芒主圆钮 */
+.radial-hub {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(242, 206, 132, 0.85);
+  background: radial-gradient(circle at 35% 30%, rgba(128, 22, 42, 0.94), rgba(20, 12, 18, 0.95) 72%);
+  color: var(--gold-bright);
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow:
+    0 0 0 4px rgba(216, 175, 108, 0.14),
+    0 10px 28px rgba(0, 0, 0, 0.72),
+    inset 0 0 14px rgba(242, 206, 132, 0.26);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  z-index: 4;
+}
+
+.radial-hub:hover {
+  transform: translate(-50%, -50%) scale(1.07);
+  box-shadow:
+    0 0 0 6px rgba(242, 206, 132, 0.22),
+    0 12px 32px rgba(0, 0, 0, 0.8),
+    inset 0 0 18px rgba(242, 206, 132, 0.42);
+}
+
+.hub-star {
+  font-size: 18px;
+  line-height: 1;
+  color: #ffe3a6;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.radial-dock.open .hub-star {
+  transform: rotate(45deg);
+}
+
+.hub-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(248, 232, 204, 0.9);
+}
+
+/* 圆环星珠按钮 */
+.ring-node {
+  --radius: 0px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 175, 108, 0.38);
+  background: radial-gradient(circle at 30% 25%, rgba(38, 24, 34, 0.92), rgba(13, 9, 15, 0.92));
+  backdrop-filter: blur(10px);
+  color: #f4e6cf;
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.62);
+  transform: translate(-50%, -50%) rotate(var(--angle)) translate(0px) rotate(calc(-1 * var(--angle))) scale(0.35);
+  transition:
+    transform 0.46s cubic-bezier(0.22, 1.22, 0.36, 1) var(--delay, 0s),
+    opacity 0.3s ease var(--delay, 0s),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+  z-index: 3;
+}
+
+.ring-node.ring-inner {
+  width: 44px;
+  height: 44px;
+}
+
+.radial-dock.open .ring-node.ring-inner {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translate(138px) rotate(calc(-1 * var(--angle))) scale(1);
+}
+
+.radial-dock.open .ring-node.ring-outer {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translate(224px) rotate(calc(-1 * var(--angle))) scale(1);
+}
+
+.radial-dock.open .ring-node.ring-inner:hover {
+  transform: translate(-50%, -50%) rotate(var(--angle)) translate(138px) rotate(calc(-1 * var(--angle))) scale(1.13);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 18px rgba(242, 200, 121, 0.48), 0 8px 20px rgba(0, 0, 0, 0.7);
+  z-index: 6;
+}
+
+.radial-dock.open .ring-node.ring-outer:hover {
+  transform: translate(-50%, -50%) rotate(var(--angle)) translate(224px) rotate(calc(-1 * var(--angle))) scale(1.13);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 20px rgba(242, 200, 121, 0.52), 0 8px 20px rgba(0, 0, 0, 0.7);
+  z-index: 6;
+}
+
+.ring-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.ring-text {
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: rgba(246, 231, 206, 0.9);
+  white-space: nowrap;
+}
+
+/* 激活/高光态（鎏金或绯红微光） */
+.ring-node.active,
+.ring-node.dock-btn-gold,
+.ring-node.ring-gold {
+  border-color: rgba(245, 208, 134, 0.88);
+  background: radial-gradient(circle at 30% 25%, rgba(128, 28, 46, 0.9), rgba(28, 14, 20, 0.95));
+  box-shadow: 0 0 14px rgba(232, 185, 102, 0.36), 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+.ring-node.active .ring-text,
+.ring-node.dock-btn-gold .ring-text,
+.ring-node.ring-gold .ring-text {
+  color: #ffe7b3;
+}
+
+/* 点击「照片」星珠弹出的悬浮照片小抽屉 */
+.photo-popover {
+  position: absolute;
+  right: 266px;
+  bottom: 12px;
+  width: 224px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(216, 175, 108, 0.42);
+  pointer-events: auto;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72);
+  z-index: 5;
+}
+
+@media (max-width: 720px) {
+  .radial-dock {
+    right: 34px;
+    bottom: 34px;
+    transform: scale(0.84);
+    transform-origin: bottom right;
+  }
+  .photo-popover {
+    right: 16px;
+    bottom: 270px;
+  }
 }
 
 /* 后台静默手势视频元素（不显示任何框） */

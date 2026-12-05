@@ -46,100 +46,98 @@
         </div>
       </div>
 
-      <!-- 右上角统一收起/展开控制面板（所有功能集中于此，画面通透不杂乱） -->
-      <aside id="control-dock" class="control-dock glass-panel">
-        <div class="dock-header">
-          <span class="dock-title">N109 互动控制台</span>
-          <button id="btn-toggle-panel" class="dock-toggle-btn" title="收起 / 展开菜单">收起</button>
-        </div>
+      <!-- 右下角暗夜鎏金双层星环圆环菜单 -->
+      <aside id="control-dock" class="radial-dock open" aria-label="客厅互动星环菜单">
+        <!-- 同心暗金星轨装饰环 -->
+        <div class="radial-orbit orbit-inner" aria-hidden="true"></div>
+        <div class="radial-orbit orbit-outer" aria-hidden="true"></div>
 
-        <div id="dock-body" class="dock-body">
-          <!-- 圣诞树点亮仪式（核心亮点） -->
-          <button id="btn-light-ceremony" class="dock-btn dock-btn-hero">
-            <span>✨ 点亮圣诞树仪式</span>
-          </button>
+        <!-- 隐藏照片上传输入 -->
+        <input type="file" id="photo-ornament-input" accept="image/*" multiple hidden />
 
-          <!-- 圣诞树照片挂饰 -->
-          <div class="dock-section">
-            <div class="dock-section-head">
-              <span>照片挂饰</span>
-              <em id="slot-counter">0 / 6</em>
-            </div>
-            <input type="file" id="photo-ornament-input" accept="image/*" multiple hidden />
-            <div class="photo-actions">
-              <button id="btn-photo-upload" class="dock-btn dock-btn-gold" title="选择自己的照片">
-                <span>＋ 选照片</span>
-              </button>
-              <button id="btn-photo-hang" class="dock-btn" title="把选中的照片挂上圣诞树">
-                <span>挂上树</span>
-              </button>
-              <button id="btn-photo-clear" class="dock-btn dock-btn-compact" title="清空树上与已选照片">
-                <span>清空</span>
-              </button>
-            </div>
-            <div id="photo-tray" class="photo-tray">
-              <span class="photo-tray-empty">选照片后点击圣诞树即可挂上</span>
-            </div>
+        <!-- 点击「照片」圆珠时展开的精致悬浮照片小抽屉 -->
+        <div id="photo-popover" class="photo-popover glass-panel hidden">
+          <div class="dock-section-head">
+            <span>照片挂饰</span>
+            <em id="slot-counter">0 / 6</em>
           </div>
-
-          <!-- 客厅互动功能 -->
-          <div class="dock-section">
-            <div class="dock-section-head">
-              <span>客厅互动</span>
-            </div>
-            <div class="dock-grid">
-              <button id="btn-vinyl-player" class="dock-btn" title="黑胶唱片机 · 自定义本地 BGM">
-                <span>💿 黑胶点歌</span>
-              </button>
-              <button id="btn-open-gift" class="dock-btn" title="拆开圣诞树下的豪华礼盒">
-                <span>🎁 拆礼盒</span>
-              </button>
-              <button id="btn-scatter-toggle" class="dock-btn" title="粒子树星河散开 / 汇聚切换">
-                <span id="scatter-icon">✨</span>
-                <span id="scatter-label">星河散开</span>
-              </button>
-              <button id="btn-firework" class="dock-btn" title="在 360° 夜空中放一场暖金烟花">
-                <span>🎆 放烟花</span>
-              </button>
-              <button id="btn-autorotate" class="dock-btn" title="开启 / 暂停 360° 自动环顾客厅">
-                <span>🔄</span>
-                <span id="autorotate-label">360°环视</span>
-              </button>
-              <button id="btn-camera" class="dock-btn dock-btn-gold" title="拍摄暗金拍立得纪念照">
-                <span>📷 拍立得</span>
-              </button>
-              <button id="btn-gesture-toggle" class="dock-btn" title="开启摄像头手势控制（张手散开 / 握拳合拢）">
-                <span>🖐</span>
-                <span id="gesture-btn-label">手势控制</span>
-              </button>
-            </div>
+          <div class="photo-actions">
+            <button id="btn-photo-upload" class="dock-btn dock-btn-gold" title="选择自己的照片">
+              <span>＋ 选照片</span>
+            </button>
+            <button id="btn-photo-hang" class="dock-btn" title="把选中的照片挂上圣诞树">
+              <span>挂上树</span>
+            </button>
+            <button id="btn-photo-clear" class="dock-btn dock-btn-compact" title="清空树上与已选照片">
+              <span>清空</span>
+            </button>
           </div>
-
-          <!-- 氛围与音效 -->
-          <div class="dock-section">
-            <div class="dock-section-head">
-              <span>氛围与音效</span>
-            </div>
-            <div class="dock-audio-row">
-              <button id="btn-mood-toggle" class="dock-btn dock-btn-compact" title="切换灯光氛围">
-                <span>🕯</span>
-                <span id="mood-label">暖金</span>
-              </button>
-              <button id="btn-bgm-mute" class="pill-btn" title="背景音乐开关（可在黑胶唱片机自选本地音乐）">
-                <span class="dot"></span>
-                <span>乐曲</span>
-              </button>
-              <button id="btn-ambient-mute" class="pill-btn active" title="壁炉白噪音开关">
-                <span class="dot"></span>
-                <span>壁炉</span>
-              </button>
-              <button id="btn-sfx-mute" class="pill-btn active" title="交互音效开关">
-                <span class="dot"></span>
-                <span>音效</span>
-              </button>
-            </div>
+          <div id="photo-tray" class="photo-tray">
+            <span class="photo-tray-empty">选照片后点击圣诞树即可挂上</span>
           </div>
         </div>
+
+        <!-- 外环 8 枚核心互动星珠（半径 224px） -->
+        <button id="btn-light-ceremony" class="ring-node ring-outer" style="--angle: 274deg; --delay: 0.02s" title="重新触发圣诞树自下而上点亮仪式">
+          <span class="ring-icon">✨</span>
+          <span class="ring-text">点亮</span>
+        </button>
+        <button id="btn-photo-drawer" class="ring-node ring-outer" style="--angle: 260deg; --delay: 0.05s" title="上传并挂上自己的照片">
+          <span class="ring-icon">🖼</span>
+          <span class="ring-text">照片</span>
+        </button>
+        <button id="btn-open-gift" class="ring-node ring-outer" style="--angle: 246deg; --delay: 0.08s" title="拆开圣诞树下的豪华礼盒">
+          <span class="ring-icon">🎁</span>
+          <span class="ring-text">礼盒</span>
+        </button>
+        <button id="btn-firework" class="ring-node ring-outer" style="--angle: 232deg; --delay: 0.11s" title="绽放暖金冬夜烟花">
+          <span class="ring-icon">🎆</span>
+          <span class="ring-text">烟花</span>
+        </button>
+        <button id="btn-vinyl-player" class="ring-node ring-outer" style="--angle: 218deg; --delay: 0.14s" title="黑胶唱片机 · 自定义本地 BGM">
+          <span class="ring-icon">💿</span>
+          <span class="ring-text">黑胶</span>
+        </button>
+        <button id="btn-scatter-toggle" class="ring-node ring-outer" style="--angle: 204deg; --delay: 0.17s" title="圣诞树粒子星河散开与汇聚">
+          <span id="scatter-icon" class="ring-icon">🌌</span>
+          <span id="scatter-label" class="ring-text">星河</span>
+        </button>
+        <button id="btn-autorotate" class="ring-node ring-outer" style="--angle: 190deg; --delay: 0.20s" title="开启或暂停 360° 环视客厅">
+          <span class="ring-icon">🔄</span>
+          <span id="autorotate-label" class="ring-text">环视</span>
+        </button>
+        <button id="btn-camera" class="ring-node ring-outer ring-gold" style="--angle: 176deg; --delay: 0.23s" title="拍摄暗金拍立得纪念照">
+          <span class="ring-icon">📷</span>
+          <span class="ring-text">拍立得</span>
+        </button>
+
+        <!-- 内环 5 枚快捷氛围/控制星珠（半径 138px） -->
+        <button id="btn-gesture-toggle" class="ring-node ring-inner" style="--angle: 270deg; --delay: 0.04s" title="开启摄像头手势控制（张手散开 / 握拳合拢）">
+          <span class="ring-icon">🖐</span>
+          <span id="gesture-btn-label" class="ring-text">手势</span>
+        </button>
+        <button id="btn-mood-toggle" class="ring-node ring-inner" style="--angle: 247.5deg; --delay: 0.08s" title="切换灯光氛围">
+          <span class="ring-icon">🕯</span>
+          <span id="mood-label" class="ring-text">暖金</span>
+        </button>
+        <button id="btn-bgm-mute" class="ring-node ring-inner" style="--angle: 225deg; --delay: 0.12s" title="背景音乐开关（可在黑胶唱片机自选本地音乐）">
+          <span class="ring-icon">🎵</span>
+          <span class="ring-text">乐曲</span>
+        </button>
+        <button id="btn-ambient-mute" class="ring-node ring-inner active" style="--angle: 202.5deg; --delay: 0.16s" title="壁炉白噪音开关">
+          <span class="ring-icon">🔥</span>
+          <span class="ring-text">壁炉</span>
+        </button>
+        <button id="btn-sfx-mute" class="ring-node ring-inner active" style="--angle: 180deg; --delay: 0.20s" title="交互音效开关">
+          <span class="ring-icon">🔔</span>
+          <span class="ring-text">音效</span>
+        </button>
+
+        <!-- 中心鎏金星芒主圆钮 -->
+        <button id="btn-toggle-panel" class="radial-hub" title="展开 / 收起互动星环菜单" aria-expanded="true">
+          <span class="hub-star">✦</span>
+          <span class="hub-label">收起</span>
+        </button>
       </aside>
 
       <!-- 后台静默手势识别视频流（界面无遮挡） -->
@@ -218,6 +216,9 @@
       <div class="photo-viewer-sheet glass-panel">
         <button id="btn-photo-viewer-close" class="modal-close" aria-label="关闭">✕</button>
         <img id="photo-viewer-img" class="photo-viewer-img" alt="圣诞树照片大图" />
+        <div class="photo-viewer-actions">
+          <button id="btn-photo-viewer-remove" class="dock-btn photo-remove-btn">取下这张照片</button>
+        </div>
       </div>
     </div>
 

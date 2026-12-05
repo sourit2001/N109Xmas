@@ -52,6 +52,8 @@ const dialogueSpeaker = document.getElementById('dialogue-speaker');
 const dialogueText = document.getElementById('dialogue-text');
 const voiceIndicator = document.getElementById('voice-indicator');
 const slotCounterEl = document.getElementById('slot-counter');
+const photoPopoverEl = document.getElementById('photo-popover');
+const btnPhotoDrawer = document.getElementById('btn-photo-drawer');
 const photoOrnamentInput = document.getElementById('photo-ornament-input');
 const btnPhotoUpload = document.getElementById('btn-photo-upload');
 const btnPhotoHang = document.getElementById('btn-photo-hang');
@@ -78,6 +80,8 @@ const btnPolaroidDownload = document.getElementById('btn-polaroid-download');
 const photoViewerModal = document.getElementById('photo-viewer-modal');
 const photoViewerImg = document.getElementById('photo-viewer-img');
 const btnPhotoViewerClose = document.getElementById('btn-photo-viewer-close');
+const btnPhotoViewerRemove = document.getElementById('btn-photo-viewer-remove');
+let viewingPhotoSlot = null;
 
 const giftModal = document.getElementById('gift-modal');
 const giftModalTag = document.getElementById('gift-modal-tag');
@@ -543,9 +547,11 @@ function renderPhotoTray() {
   });
 }
 
-function openPhotoViewer(url) {
+function openPhotoViewer(url, slotName = null) {
   if (!url) return;
+  viewingPhotoSlot = slotName;
   photoViewerImg.src = url;
+  btnPhotoViewerRemove.classList.toggle('hidden', !slotName);
   photoViewerModal.classList.remove('hidden');
 }
 
@@ -576,8 +582,8 @@ function handleOrnamentAttachResult(res) {
 }
 
 function syncScatterUi(scattered) {
-  if (scatterIconEl) scatterIconEl.textContent = scattered ? '🎄' : '✨';
-  scatterLabelEl.textContent = scattered ? '汇聚成树' : '星河散开';
+  if (scatterIconEl) scatterIconEl.textContent = scattered ? '🎄' : '🌌';
+  scatterLabelEl.textContent = scattered ? '汇聚' : '星河';
   btnScatterToggle.classList.toggle('dock-btn-gold', scattered);
 }
 
@@ -691,10 +697,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     ? raycaster.intersectObjects(heroTree.photoMeshes, false)
     : [];
   if (photoHits.length > 0) {
-    const url = photoHits[0].object.userData.photoUrl;
-    if (url) {
+    const { photoUrl, slotName } = photoHits[0].object.userData;
+    if (photoUrl) {
       audioManager.playSfx('chime');
-      openPhotoViewer(url);
+      openPhotoViewer(photoUrl, slotName || null);
       return;
     }
   }
@@ -745,8 +751,20 @@ btnEnter.addEventListener('click', async () => {
 });
 
 btnTogglePanel.addEventListener('click', () => {
-  const collapsed = controlDock.classList.toggle('collapsed');
-  btnTogglePanel.textContent = collapsed ? '🎛 菜单' : '收起';
+  const isOpen = controlDock.classList.toggle('open');
+  btnTogglePanel.setAttribute('aria-expanded', String(isOpen));
+  const hubLabel = btnTogglePanel.querySelector('.hub-label');
+  if (hubLabel) hubLabel.textContent = isOpen ? '收起' : '菜单';
+  if (!isOpen) {
+    photoPopoverEl.classList.add('hidden');
+    btnPhotoDrawer.classList.remove('active');
+  }
+});
+
+btnPhotoDrawer.addEventListener('click', () => {
+  const willShow = photoPopoverEl.classList.contains('hidden');
+  photoPopoverEl.classList.toggle('hidden', !willShow);
+  btnPhotoDrawer.classList.toggle('active', willShow);
 });
 
 btnLightCeremony.addEventListener('click', async () => {
@@ -806,11 +824,25 @@ btnBgmMute.addEventListener('click', () => {
 
 btnPhotoViewerClose.addEventListener('click', () => {
   photoViewerModal.classList.add('hidden');
+  viewingPhotoSlot = null;
+});
+
+btnPhotoViewerRemove.addEventListener('click', () => {
+  if (!viewingPhotoSlot) return;
+  const res = heroTree.removePhotoOrnament(viewingPhotoSlot);
+  if (res.removed) {
+    state.placedOrnamentsCount = res.placed;
+    slotCounterEl.textContent = `${res.placed} / ${res.total}`;
+    audioManager.playSfx('chime');
+  }
+  photoViewerModal.classList.add('hidden');
+  viewingPhotoSlot = null;
 });
 
 photoViewerModal.addEventListener('click', (e) => {
   if (e.target === photoViewerModal) {
     photoViewerModal.classList.add('hidden');
+    viewingPhotoSlot = null;
   }
 });
 
@@ -878,9 +910,9 @@ const gestureController = new HandGestureController({
   canvasEl: null,
   onStatus: (text) => {
     if (text.includes('加载')) {
-      gestureBtnLabelEl.textContent = '模型加载…';
+      gestureBtnLabelEl.textContent = '加载…';
     } else if (text.includes('权限')) {
-      gestureBtnLabelEl.textContent = '手势控制';
+      gestureBtnLabelEl.textContent = '手势';
     }
   },
   onGesture: (gesture) => {
@@ -899,20 +931,20 @@ async function setGestureControlEnabled(enabled) {
     gestureController.stop();
     state.gestureEnabled = false;
     btnGestureToggle.classList.remove('dock-btn-gold');
-    gestureBtnLabelEl.textContent = '手势控制';
+    gestureBtnLabelEl.textContent = '手势';
     return;
   }
 
   await audioManager.unlock();
   btnGestureToggle.classList.add('dock-btn-gold');
-  gestureBtnLabelEl.textContent = '启动中…';
+  gestureBtnLabelEl.textContent = '启动…';
   const ok = await gestureController.start();
   state.gestureEnabled = ok;
   if (ok) {
-    gestureBtnLabelEl.textContent = '手势已开';
+    gestureBtnLabelEl.textContent = '已开';
   } else {
     btnGestureToggle.classList.remove('dock-btn-gold');
-    gestureBtnLabelEl.textContent = '手势控制';
+    gestureBtnLabelEl.textContent = '手势';
   }
 }
 
@@ -924,7 +956,7 @@ btnAutoRotate.addEventListener('click', () => {
   state.autoRotate = !state.autoRotate;
   controls.autoRotate = state.autoRotate;
   btnAutoRotate.classList.toggle('dock-btn-gold', state.autoRotate);
-  autorotateLabelEl.textContent = state.autoRotate ? '暂停环视' : '360°环视';
+  autorotateLabelEl.textContent = state.autoRotate ? '暂停' : '环视';
 });
 
 btnScatterToggle.addEventListener('click', () => {
