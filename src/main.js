@@ -429,6 +429,20 @@ function renderLuxury2DGiftCard(canvas, imageUrl) {
   img.src = imageUrl;
 }
 
+// 首屏加载完成后在后台静默预加载 5 张礼物图，点开礼盒与切换下一件时 0 延迟秒出
+function preloadGiftImages() {
+  CHRISTMAS_GIFTS.forEach((gift) => {
+    if (giftImageCache.has(gift.image)) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      giftImageCache.set(gift.image, img);
+    };
+    img.src = gift.image;
+  });
+}
+setTimeout(preloadGiftImages, 1200);
+
 /* ============================================================================
  * 6. 对话字幕、好感度与点亮仪式触发
  * ============================================================================ */
