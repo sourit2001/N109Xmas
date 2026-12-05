@@ -612,17 +612,19 @@ body {
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* 中心鎏金星芒主圆钮 */
+/* 中心鎏金星芒主圆钮（CNC 高奢暗金立体表冠质感） */
 .radial-hub {
   position: absolute;
   left: 0;
   top: 0;
   transform: translate(-50%, -50%);
-  width: 62px;
-  height: 62px;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
-  border: 1.5px solid rgba(242, 206, 132, 0.85);
-  background: radial-gradient(circle at 35% 30%, rgba(128, 22, 42, 0.94), rgba(20, 12, 18, 0.95) 72%);
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(162, 34, 56, 0.96) 0%, rgba(56, 14, 24, 0.98) 54%, rgba(16, 9, 13, 0.99) 100%) padding-box,
+    linear-gradient(145deg, #fff0c6 0%, #d8ad62 32%, #6b4b1e 68%, #f2cf88 100%) border-box;
   color: var(--gold-bright);
   cursor: pointer;
   pointer-events: auto;
@@ -631,26 +633,54 @@ body {
   align-items: center;
   justify-content: center;
   gap: 1px;
+  overflow: hidden;
   box-shadow:
-    0 0 0 4px rgba(216, 175, 108, 0.14),
-    0 10px 28px rgba(0, 0, 0, 0.72),
-    inset 0 0 14px rgba(242, 206, 132, 0.26);
+    0 0 0 3px rgba(216, 175, 108, 0.16),
+    0 12px 30px rgba(0, 0, 0, 0.8),
+    inset 0 2px 3px rgba(255, 240, 202, 0.42),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.65);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
   z-index: 4;
+}
+
+.radial-hub::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px solid rgba(252, 224, 160, 0.42);
+  pointer-events: none;
+}
+
+.radial-hub::after {
+  content: '';
+  position: absolute;
+  top: -12%;
+  left: 12%;
+  width: 76%;
+  height: 46%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 246, 224, 0.34), rgba(255, 246, 224, 0));
+  pointer-events: none;
 }
 
 .radial-hub:hover {
   transform: translate(-50%, -50%) scale(1.07);
   box-shadow:
-    0 0 0 6px rgba(242, 206, 132, 0.22),
-    0 12px 32px rgba(0, 0, 0, 0.8),
-    inset 0 0 18px rgba(242, 206, 132, 0.42);
+    0 0 0 5px rgba(242, 206, 132, 0.24),
+    0 0 26px rgba(232, 184, 96, 0.4),
+    0 14px 34px rgba(0, 0, 0, 0.86),
+    inset 0 2px 4px rgba(255, 244, 214, 0.56),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.65);
 }
 
 .hub-star {
+  position: relative;
+  z-index: 1;
   font-size: 18px;
   line-height: 1;
-  color: #ffe3a6;
+  color: #fff0c8;
+  text-shadow: 0 0 10px rgba(255, 214, 132, 0.75);
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -659,23 +689,27 @@ body {
 }
 
 .hub-label {
+  position: relative;
+  z-index: 1;
   font-size: 10px;
   letter-spacing: 0.08em;
-  color: rgba(248, 232, 204, 0.9);
+  color: rgba(252, 238, 212, 0.94);
 }
 
-/* 圆环星珠按钮 */
+/* 圆环星珠按钮（高奢黑钛拉丝 + 鎏金倒角立体金属徽章） */
 .ring-node {
   --radius: 0px;
   position: absolute;
   left: 0;
   top: 0;
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  border: 1px solid rgba(216, 175, 108, 0.38);
-  background: radial-gradient(circle at 30% 25%, rgba(38, 24, 34, 0.92), rgba(13, 9, 15, 0.92));
-  backdrop-filter: blur(10px);
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(64, 52, 62, 0.94) 0%, rgba(25, 19, 27, 0.96) 58%, rgba(10, 8, 13, 0.99) 100%) padding-box,
+    linear-gradient(145deg, rgba(255, 236, 186, 0.9) 0%, rgba(196, 152, 82, 0.65) 38%, rgba(74, 54, 28, 0.55) 72%, rgba(238, 198, 122, 0.85) 100%) border-box;
+  backdrop-filter: blur(12px);
   color: #f4e6cf;
   cursor: pointer;
   pointer-events: none;
@@ -686,20 +720,44 @@ body {
   justify-content: center;
   gap: 1px;
   padding: 0;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.72),
+    inset 0 1.5px 2px rgba(255, 240, 204, 0.3),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.72);
   transform: translate(-50%, -50%) rotate(var(--angle)) translate(0px) rotate(calc(-1 * var(--angle))) scale(0.35);
   transition:
     transform 0.46s cubic-bezier(0.22, 1.22, 0.36, 1) var(--delay, 0s),
     opacity 0.3s ease var(--delay, 0s),
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    background 0.2s ease;
+    box-shadow 0.22s ease,
+    background 0.22s ease;
   z-index: 3;
 }
 
+.ring-node::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(236, 198, 126, 0.24);
+  pointer-events: none;
+}
+
+.ring-node::after {
+  content: '';
+  position: absolute;
+  top: -8%;
+  left: 14%;
+  width: 72%;
+  height: 44%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 246, 224, 0.24), rgba(255, 246, 224, 0));
+  pointer-events: none;
+}
+
 .ring-node.ring-inner {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
 }
 
 .radial-dock.open .ring-node.ring-inner {
@@ -716,43 +774,66 @@ body {
 
 .radial-dock.open .ring-node.ring-inner:hover {
   transform: translate(-50%, -50%) rotate(var(--angle)) translate(138px) rotate(calc(-1 * var(--angle))) scale(1.13);
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 18px rgba(242, 200, 121, 0.48), 0 8px 20px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    0 0 20px rgba(242, 200, 121, 0.46),
+    0 10px 24px rgba(0, 0, 0, 0.78),
+    inset 0 2px 3px rgba(255, 244, 214, 0.48),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.65);
   z-index: 6;
 }
 
 .radial-dock.open .ring-node.ring-outer:hover {
   transform: translate(-50%, -50%) rotate(var(--angle)) translate(224px) rotate(calc(-1 * var(--angle))) scale(1.13);
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 20px rgba(242, 200, 121, 0.52), 0 8px 20px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    0 0 22px rgba(242, 200, 121, 0.52),
+    0 10px 24px rgba(0, 0, 0, 0.78),
+    inset 0 2px 3px rgba(255, 244, 214, 0.5),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.65);
   z-index: 6;
 }
 
 .ring-icon {
+  position: relative;
+  z-index: 1;
   font-size: 14px;
   line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7));
 }
 
 .ring-text {
+  position: relative;
+  z-index: 1;
   font-size: 9px;
-  letter-spacing: 0.03em;
-  color: rgba(246, 231, 206, 0.9);
+  letter-spacing: 0.04em;
+  color: rgba(248, 233, 208, 0.92);
   white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
-/* 激活/高光态（鎏金或绯红微光） */
+/* 激活/高光态（鎏金表圈 + 暗红宝石珐琅内芯） */
 .ring-node.active,
 .ring-node.dock-btn-gold,
 .ring-node.ring-gold {
-  border-color: rgba(245, 208, 134, 0.88);
-  background: radial-gradient(circle at 30% 25%, rgba(128, 28, 46, 0.9), rgba(28, 14, 20, 0.95));
-  box-shadow: 0 0 14px rgba(232, 185, 102, 0.36), 0 6px 18px rgba(0, 0, 0, 0.65);
+  background:
+    radial-gradient(circle at 32% 24%, rgba(154, 34, 54, 0.95) 0%, rgba(58, 15, 26, 0.96) 58%, rgba(20, 9, 14, 0.99) 100%) padding-box,
+    linear-gradient(145deg, #fff4d1 0%, #e4b768 36%, #7d5822 70%, #f7d996 100%) border-box;
+  box-shadow:
+    0 0 16px rgba(236, 188, 102, 0.42),
+    0 8px 20px rgba(0, 0, 0, 0.74),
+    inset 0 1.5px 3px rgba(255, 244, 214, 0.45),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.68);
+}
+
+.ring-node.active::before,
+.ring-node.dock-btn-gold::before,
+.ring-node.ring-gold::before {
+  border-color: rgba(255, 228, 168, 0.45);
 }
 
 .ring-node.active .ring-text,
 .ring-node.dock-btn-gold .ring-text,
 .ring-node.ring-gold .ring-text {
-  color: #ffe7b3;
+  color: #ffebc0;
 }
 
 /* 点击「照片」星珠弹出的悬浮照片小抽屉 */
@@ -811,15 +892,14 @@ body {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92), 0 0 14px rgba(0, 0, 0, 0.72);
 }
 
-/* 底部居中电影字幕条 */
+/* 左下角电影字幕条（不遮挡中央圣诞树与礼物堆） */
 .dialogue-bubble {
   position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
+  left: 24px;
+  bottom: 24px;
   pointer-events: auto;
-  width: min(560px, calc(100vw - 32px));
-  padding: 12px 18px;
+  width: min(370px, calc(100vw - 320px));
+  padding: 12px 16px;
   border-radius: 13px;
   border-left: 3px solid var(--crimson-bright);
   animation: bubbleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -828,11 +908,11 @@ body {
 @keyframes bubbleIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 12px);
+    transform: translate(-14px, 8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate(0, 0);
   }
 }
 
