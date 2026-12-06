@@ -112,6 +112,10 @@ const vinylUrlInput = document.getElementById('vinyl-url-input');
 const btnVinylUrlPlay = document.getElementById('btn-vinyl-url-play');
 const vinylEmbedWrap = document.getElementById('vinyl-embed-wrap');
 const vinylEmbedIframe = document.getElementById('vinyl-embed-iframe');
+const bgmVolumeSlider = document.getElementById('bgm-volume-slider');
+const bgmVolumeVal = document.getElementById('bgm-volume-val');
+const ambientVolumeSlider = document.getElementById('ambient-volume-slider');
+const ambientVolumeVal = document.getElementById('ambient-volume-val');
 const btnVinylUpload = document.getElementById('btn-vinyl-upload');
 const btnVinylPlayToggle = document.getElementById('btn-vinyl-play-toggle');
 const btnVinylRestore = document.getElementById('btn-vinyl-restore');
@@ -855,6 +859,18 @@ async function handlePlayOnlineMusicUrl() {
 btnVinylUrlPlay.addEventListener('click', handlePlayOnlineMusicUrl);
 vinylUrlInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') handlePlayOnlineMusicUrl();
+});
+
+bgmVolumeSlider.addEventListener('input', (e) => {
+  const pct = Number(e.target.value);
+  bgmVolumeVal.textContent = `${pct}%`;
+  audioManager.setBgmVolume(pct / 100);
+});
+
+ambientVolumeSlider.addEventListener('input', (e) => {
+  const pct = Number(e.target.value);
+  ambientVolumeVal.textContent = `${pct}%`;
+  audioManager.setAmbientVolume(pct / 100);
 });
 
 bgmFileInput.addEventListener('change', async (e) => {

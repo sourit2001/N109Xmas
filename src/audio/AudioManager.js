@@ -17,6 +17,8 @@ export class AudioManager {
     this.bgmMuted = true;
     this.ambientMuted = false;
     this.sfxMuted = false;
+    this.bgmVolume = 0.35;      // 0.0 ~ 1.0 用户可调乐曲音量
+    this.ambientVolume = 0.55;  // 0.0 ~ 1.0 用户可调壁炉音量
     this.fireLevel = 2; // 1: 低火, 2: 中火, 3: 旺火
     this.isDucking = false;
 
@@ -126,15 +128,27 @@ export class AudioManager {
 
   _targetBgmGain() {
     if (this.bgmMuted) return 0;
-    const base = AMBIENT_AUDIO_CONFIG.bgm.baseVolume;
-    return this.isDucking ? base * 0.15 : base;
+    const base = this.bgmVolume;
+    // 秦彻说话时将背景音乐大幅压低至 6%，确保人声清晰突出
+    return this.isDucking ? base * 0.06 : base;
   }
 
   _targetFireplaceGain() {
     if (this.ambientMuted) return 0;
     const scale = this.fireLevel === 1 ? 0.55 : this.fireLevel === 3 ? 1.25 : 1.0;
-    const base = AMBIENT_AUDIO_CONFIG.fireplace.baseVolume * scale;
-    return this.isDucking ? base * 0.15 : base;
+    const base = this.ambientVolume * scale;
+    // 秦彻说话时将壁炉声柔和压低至 10%
+    return this.isDucking ? base * 0.1 : base;
+  }
+
+  setBgmVolume(val) {
+    this.bgmVolume = Math.max(0, Math.min(1, Number(val)));
+    this._applyGainsSmooth(0.12);
+  }
+
+  setAmbientVolume(val) {
+    this.ambientVolume = Math.max(0, Math.min(1, Number(val)));
+    this._applyGainsSmooth(0.12);
   }
 
   _applyGainsSmooth(rampSeconds = 0.28) {
@@ -299,7 +313,7 @@ export class AudioManager {
 
     const durationFallback = lineConfig?.durationFallback ?? 4500;
     this.isDucking = true;
-    this._applyGainsSmooth(0.22);
+    this._applyGainsSmooth(0.12);
     if (callbacks.onStart) callbacks.onStart();
 
     const finishVoice = () => {
