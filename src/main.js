@@ -112,10 +112,6 @@ const vinylUrlInput = document.getElementById('vinyl-url-input');
 const btnVinylUrlPlay = document.getElementById('btn-vinyl-url-play');
 const vinylEmbedWrap = document.getElementById('vinyl-embed-wrap');
 const vinylEmbedIframe = document.getElementById('vinyl-embed-iframe');
-const bgmVolumeSlider = document.getElementById('bgm-volume-slider');
-const bgmVolumeVal = document.getElementById('bgm-volume-val');
-const ambientVolumeSlider = document.getElementById('ambient-volume-slider');
-const ambientVolumeVal = document.getElementById('ambient-volume-val');
 const btnVinylUpload = document.getElementById('btn-vinyl-upload');
 const btnVinylPlayToggle = document.getElementById('btn-vinyl-play-toggle');
 const btnVinylRestore = document.getElementById('btn-vinyl-restore');
@@ -825,6 +821,22 @@ async function handlePlayOnlineMusicUrl() {
   if (isNetease && (playlistMatch || songMatch)) {
     const isPlaylist = Boolean(playlistMatch);
     const id = isPlaylist ? playlistMatch[1] : songMatch[1];
+
+    // 网易云单曲优先尝试官方 MP3 外链直链，可完美支持秦彻讲话时自动压低背景音量
+    if (!isPlaylist) {
+      const outerMp3 = `https://music.163.com/song/media/outer/url?id=${id}.mp3`;
+      clearVinylEmbed();
+      try {
+        await audioManager.loadCustomBgmUrl(outerMp3, `网易云单曲 #${id}`);
+        syncBgmUiState();
+        audioManager.playSfx('chime');
+        triggerDialogue('CUSTOM_BGM');
+        return;
+      } catch {
+        // 直链不可用时自动回退至网易云官方外链播放器
+      }
+    }
+
     const type = isPlaylist ? 0 : 2;
     const embedUrl = `https://music.163.com/outchain/player?type=${type}&id=${id}&auto=1&height=66`;
     vinylEmbedIframe.src = embedUrl;
@@ -859,18 +871,6 @@ async function handlePlayOnlineMusicUrl() {
 btnVinylUrlPlay.addEventListener('click', handlePlayOnlineMusicUrl);
 vinylUrlInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') handlePlayOnlineMusicUrl();
-});
-
-bgmVolumeSlider.addEventListener('input', (e) => {
-  const pct = Number(e.target.value);
-  bgmVolumeVal.textContent = `${pct}%`;
-  audioManager.setBgmVolume(pct / 100);
-});
-
-ambientVolumeSlider.addEventListener('input', (e) => {
-  const pct = Number(e.target.value);
-  ambientVolumeVal.textContent = `${pct}%`;
-  audioManager.setAmbientVolume(pct / 100);
 });
 
 bgmFileInput.addEventListener('change', async (e) => {
