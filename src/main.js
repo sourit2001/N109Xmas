@@ -30,6 +30,16 @@ const state = {
 
 const audioManager = new AudioManager();
 
+function trackEvent(eventName, params = {}) {
+  try {
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', eventName, params);
+    }
+  } catch {
+    // ignore analytics errors
+  }
+}
+
 const container = document.getElementById('scene-container');
 const introOverlay = document.getElementById('intro-overlay');
 const btnEnter = document.getElementById('btn-enter');
@@ -578,6 +588,7 @@ function handleOrnamentAttachResult(res) {
   state.placedOrnamentsCount = res.placed;
   slotCounterEl.textContent = `${res.placed} / ${res.total}`;
   audioManager.playSfx('chime');
+  if (res.newlyAdded) trackEvent('hang_photo', { placed: res.placed });
   triggerDialogue(res.isFull ? 'CHRISTMAS_TREE_FULL' : 'CHRISTMAS_TREE');
 }
 
@@ -682,6 +693,7 @@ function openGiftModal(index) {
   giftModalQuote.textContent = gift.quote;
   giftModal.classList.remove('hidden');
   renderLuxury2DGiftCard(gift2dCanvas, gift.image);
+  trackEvent('open_gift', { gift_id: gift.id });
   triggerDialogue('GIFT_BOX', gift.voiceIndex);
 }
 
@@ -746,6 +758,7 @@ btnEnter.addEventListener('click', async () => {
   await audioManager.unlock();
   introOverlay.classList.add('hidden');
   syncBgmUiState();
+  trackEvent('enter_room');
   // 推门进入客厅即刻开启自下而上星光点亮仪式
   runTreeLightingCeremony('LIGHTING_CEREMONY');
 });
@@ -942,6 +955,7 @@ async function setGestureControlEnabled(enabled) {
   state.gestureEnabled = ok;
   if (ok) {
     gestureBtnLabelEl.textContent = '已开';
+    trackEvent('enable_gesture_control');
   } else {
     btnGestureToggle.classList.remove('dock-btn-gold');
     gestureBtnLabelEl.textContent = '手势';
@@ -970,6 +984,7 @@ btnFirework.addEventListener('click', () => {
   audioManager.playSfx('firework');
   fireworkSystem.launchBurst(new THREE.Vector3(-4.2, 8.6, -3.5));
   fireworkSystem.launchBurst(new THREE.Vector3(4.5, 9.2, -3.2));
+  trackEvent('launch_firework');
   triggerDialogue('FIREWORK');
 });
 
@@ -998,6 +1013,7 @@ btnMoodToggle.addEventListener('click', () => {
 
 btnCamera.addEventListener('click', () => {
   audioManager.playSfx('shutter');
+  trackEvent('take_polaroid');
   uiLayer.classList.add('ui-hidden');
   hoverTooltip.classList.add('hidden');
 
