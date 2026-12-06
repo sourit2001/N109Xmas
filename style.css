@@ -524,6 +524,44 @@ body {
   box-shadow: 0 0 12px rgba(242, 200, 121, 0.65);
 }
 
+/* 黑胶在线链接输入与网易云外链播放器 */
+.vinyl-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.vinyl-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(216, 175, 108, 0.36);
+  background: rgba(12, 9, 14, 0.78);
+  color: #f6ead6;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vinyl-url-input::placeholder {
+  color: rgba(230, 212, 188, 0.48);
+}
+
+.vinyl-url-input:focus {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(232, 185, 102, 0.24);
+}
+
+.vinyl-embed-wrap {
+  margin-bottom: 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 175, 108, 0.3);
+  background: rgba(10, 8, 12, 0.72);
+}
+
 /* 圣诞树照片放大查看灯箱 */
 .photo-viewer-sheet {
   position: relative;

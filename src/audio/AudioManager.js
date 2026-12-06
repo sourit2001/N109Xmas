@@ -24,6 +24,8 @@ export class AudioManager {
     this.bgmGain = null;
     this.fireplaceGain = null;
     this.bgmEl = null;
+    this.bgmDirectAudio = null; // 在线外链直链（不经 CORS WebAudio，直接控制 volume）
+    this.isExternalEmbed = false; // 网易云 iframe 外链模式
     this.fireplaceEl = null;
 
     // 当前语音状态
@@ -142,6 +144,9 @@ export class AudioManager {
       this.bgmGain.gain.cancelScheduledValues(now);
       this.bgmGain.gain.setTargetAtTime(this._targetBgmGain(), now, rampSeconds / 3);
     }
+    if (this.bgmDirectAudio) {
+      this.bgmDirectAudio.volume = Math.max(0, Math.min(1, this._targetBgmGain()));
+    }
     if (this.fireplaceGain) {
       this.fireplaceGain.gain.cancelScheduledValues(now);
       this.fireplaceGain.gain.setTargetAtTime(this._targetFireplaceGain(), now, rampSeconds / 3);
@@ -154,13 +159,76 @@ export class AudioManager {
   }
 
   toggleBgmMute() {
-    if (!this.bgmEl) {
+    if (!this.bgmEl && !this.bgmDirectAudio && !this.isExternalEmbed) {
       this.bgmMuted = true;
       return this.bgmMuted;
     }
     this.bgmMuted = !this.bgmMuted;
     this._applyGainsSmooth(0.15);
     return this.bgmMuted;
+  }
+
+  _stopAllBgmSources() {
+    if (this.synthJazzTimer) {
+      clearTimeout(this.synthJazzTimer);
+      this.synthJazzTimer = null;
+    }
+    if (this.bgmEl) {
+      try {
+        this.bgmEl.pause();
+        this.bgmEl.src = '';
+      } catch {
+        // ignore
+      }
+      this.bgmEl = null;
+    }
+    if (this.bgmDirectAudio) {
+      try {
+        this.bgmDirectAudio.pause();
+        this.bgmDirectAudio.src = '';
+      } catch {
+        // ignore
+      }
+      this.bgmDirectAudio = null;
+    }
+    if (this.customBgmUrl) {
+      URL.revokeObjectURL(this.customBgmUrl);
+      this.customBgmUrl = null;
+    }
+    this.isExternalEmbed = false;
+  }
+
+  /**
+   * 播放任意在线音频直链（MP3 / WAV / OGG / M4A 等）
+   */
+  async loadCustomBgmUrl(url, displayName = '在线黑胶音乐') {
+    if (!this.isUnlocked) {
+      await this.unlock();
+    }
+    this._stopAllBgmSources();
+
+    const audio = new Audio(url);
+    audio.loop = true;
+    audio.volume = this._targetBgmGain();
+    this.bgmDirectAudio = audio;
+    this.customBgmTrackName = displayName;
+    this.isCustomBgm = true;
+    this.bgmMuted = false;
+    this._applyGainsSmooth(0.2);
+    await audio.play();
+    return displayName;
+  }
+
+  /**
+   * 标记网易云官方外链 iframe 正在播放
+   */
+  setExternalEmbedPlaying(trackName = '网易云在线黑胶') {
+    this._stopAllBgmSources();
+    this.isExternalEmbed = true;
+    this.isCustomBgm = true;
+    this.bgmMuted = false;
+    this.customBgmTrackName = trackName;
+    return trackName;
   }
 
   /**
@@ -176,26 +244,7 @@ export class AudioManager {
       await this.ctx.resume();
     }
 
-    // 停止内置合成圣诞八音盒循环
-    if (this.synthJazzTimer) {
-      clearTimeout(this.synthJazzTimer);
-      this.synthJazzTimer = null;
-    }
-
-    // 停止旧的 BGM 音频元素并释放旧 ObjectURL
-    if (this.bgmEl) {
-      try {
-        this.bgmEl.pause();
-        this.bgmEl.src = '';
-      } catch {
-        // ignore
-      }
-      this.bgmEl = null;
-    }
-    if (this.customBgmUrl) {
-      URL.revokeObjectURL(this.customBgmUrl);
-      this.customBgmUrl = null;
-    }
+    this._stopAllBgmSources();
 
     const objectUrl = URL.createObjectURL(file);
     this.customBgmUrl = objectUrl;
@@ -221,19 +270,7 @@ export class AudioManager {
    * 停止当前自定义黑胶唱片，恢复安静状态
    */
   restoreDefaultBgm() {
-    if (this.bgmEl) {
-      try {
-        this.bgmEl.pause();
-        this.bgmEl.src = '';
-      } catch {
-        // ignore
-      }
-      this.bgmEl = null;
-    }
-    if (this.customBgmUrl) {
-      URL.revokeObjectURL(this.customBgmUrl);
-      this.customBgmUrl = null;
-    }
+    this._stopAllBgmSources();
     this.isCustomBgm = false;
     this.customBgmTrackName = '未放入黑胶唱片';
     this.bgmMuted = true;

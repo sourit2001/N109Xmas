@@ -210,14 +210,38 @@
 
         <input id="bgm-file-input" type="file" accept="audio/*" class="hidden" />
 
+        <div class="vinyl-url-row">
+          <input
+            id="vinyl-url-input"
+            type="text"
+            class="vinyl-url-input"
+            placeholder="粘贴网易云链接 / 在线 MP3 链接…"
+          />
+          <button id="btn-vinyl-url-play" class="dock-btn dock-btn-gold">▶ 播放</button>
+        </div>
+
+        <div id="vinyl-embed-wrap" class="vinyl-embed-wrap hidden">
+          <iframe
+            id="vinyl-embed-iframe"
+            frameborder="no"
+            border="0"
+            marginwidth="0"
+            marginheight="0"
+            width="100%"
+            height="86"
+            allow="autoplay"
+            title="网易云音乐外链播放器"
+          ></iframe>
+        </div>
+
         <div class="vinyl-actions">
-          <button id="btn-vinyl-upload" class="btn-gold">💿 放入自己的音乐 (MP3 / WAV)</button>
+          <button id="btn-vinyl-upload" class="btn-gold">💿 放入本地音乐 (MP3 / WAV)</button>
           <div class="vinyl-sub-actions">
             <button id="btn-vinyl-play-toggle" class="dock-btn">▶ 播放乐曲</button>
             <button id="btn-vinyl-restore" class="dock-btn">⏹ 停止唱片</button>
           </div>
         </div>
-        <p class="vinyl-hint">本地音频仅在浏览器内播放，不会上传；秦彻说话时自动触发 15% 柔和闪避。</p>
+        <p class="vinyl-hint">支持网易云单曲/歌单链接（部分 VIP 版权曲受平台限制可能仅试听或无法外链）、在线 MP3 直链或本地音频。</p>
       </div>
     </div>
 

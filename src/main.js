@@ -108,6 +108,10 @@ const btnVinylClose = document.getElementById('btn-vinyl-close');
 const vinylDisc = document.getElementById('vinyl-disc');
 const vinylTrackName = document.getElementById('vinyl-track-name');
 const bgmFileInput = document.getElementById('bgm-file-input');
+const vinylUrlInput = document.getElementById('vinyl-url-input');
+const btnVinylUrlPlay = document.getElementById('btn-vinyl-url-play');
+const vinylEmbedWrap = document.getElementById('vinyl-embed-wrap');
+const vinylEmbedIframe = document.getElementById('vinyl-embed-iframe');
 const btnVinylUpload = document.getElementById('btn-vinyl-upload');
 const btnVinylPlayToggle = document.getElementById('btn-vinyl-play-toggle');
 const btnVinylRestore = document.getElementById('btn-vinyl-restore');
@@ -798,10 +802,66 @@ btnVinylUpload.addEventListener('click', () => {
   bgmFileInput.click();
 });
 
+function clearVinylEmbed() {
+  vinylEmbedIframe.src = '';
+  vinylEmbedWrap.classList.add('hidden');
+}
+
+async function handlePlayOnlineMusicUrl() {
+  const raw = (vinylUrlInput.value || '').trim();
+  if (!raw) return;
+
+  await audioManager.unlock();
+
+  // 1. 自动识别网易云音乐单曲 / 歌单链接（兼容从 App 复制的整段分享文案）
+  const isNetease = /163\.com|163cn\.tv/i.test(raw);
+  const playlistMatch = raw.match(/playlist\?[^#\s]*id=(\d+)/i);
+  const songMatch = raw.match(/song\?[^#\s]*id=(\d+)/i) || raw.match(/[?&]id=(\d+)/i);
+
+  if (isNetease && (playlistMatch || songMatch)) {
+    const isPlaylist = Boolean(playlistMatch);
+    const id = isPlaylist ? playlistMatch[1] : songMatch[1];
+    const type = isPlaylist ? 0 : 2;
+    const embedUrl = `https://music.163.com/outchain/player?type=${type}&id=${id}&auto=1&height=66`;
+    vinylEmbedIframe.src = embedUrl;
+    vinylEmbedWrap.classList.remove('hidden');
+    audioManager.setExternalEmbedPlaying(isPlaylist ? `网易云歌单 #${id}` : `网易云单曲 #${id}`);
+    syncBgmUiState();
+    audioManager.playSfx('chime');
+    triggerDialogue('CUSTOM_BGM');
+    return;
+  }
+
+  // 2. 提取任意在线音频直链（http/https）
+  const urlMatch = raw.match(/https?:\/\/[^\s"'<>]+/i);
+  if (!urlMatch) {
+    vinylTrackName.textContent = '未识别到有效链接，请粘贴网易云或 MP3 链接';
+    return;
+  }
+
+  const directUrl = urlMatch[0];
+  clearVinylEmbed();
+  try {
+    const cleanName = decodeURIComponent(directUrl.split('/').pop()?.split('?')[0] || '在线黑胶音乐').replace(/\.[^/.]+$/, '');
+    await audioManager.loadCustomBgmUrl(directUrl, cleanName || '在线黑胶音乐');
+    syncBgmUiState();
+    audioManager.playSfx('chime');
+    triggerDialogue('CUSTOM_BGM');
+  } catch {
+    vinylTrackName.textContent = '该外链暂不支持直接播放，请换网易云链接或本地 MP3';
+  }
+}
+
+btnVinylUrlPlay.addEventListener('click', handlePlayOnlineMusicUrl);
+vinylUrlInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handlePlayOnlineMusicUrl();
+});
+
 bgmFileInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   try {
+    clearVinylEmbed();
     await audioManager.loadCustomBgm(file);
     syncBgmUiState();
     audioManager.playSfx('chime');
@@ -821,13 +881,18 @@ btnVinylPlayToggle.addEventListener('click', async () => {
 
 btnVinylRestore.addEventListener('click', async () => {
   await audioManager.unlock();
+  clearVinylEmbed();
   audioManager.restoreDefaultBgm();
   syncBgmUiState();
   audioManager.playSfx('chime');
 });
 
 btnBgmMute.addEventListener('click', () => {
-  if (!audioManager.bgmEl) {
+  if (!audioManager.bgmEl && !audioManager.bgmDirectAudio && !audioManager.isExternalEmbed) {
+    openVinylModal(false);
+    return;
+  }
+  if (audioManager.isExternalEmbed) {
     openVinylModal(false);
     return;
   }
