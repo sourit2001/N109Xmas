@@ -807,23 +807,49 @@ function clearVinylEmbed() {
   vinylEmbedWrap.classList.add('hidden');
 }
 
+async function resolveShortUrlIfNeeded(raw) {
+  const shortMatch = raw.match(/https?:\/\/163cn\.tv\/[A-Za-z0-9]+/i);
+  if (!shortMatch) return raw;
+  const shortUrl = shortMatch[0];
+  try {
+    const res = await fetch(`https://unshorten.me/json/${shortUrl}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.resolved_url) {
+        return `${raw} ${data.resolved_url}`;
+      }
+    }
+  } catch {
+    // ignore network failure
+  }
+  return raw;
+}
+
 async function handlePlayOnlineMusicUrl() {
-  const raw = (vinylUrlInput.value || '').trim();
-  if (!raw) return;
+  const rawInput = (vinylUrlInput.value || '').trim();
+  if (!rawInput) return;
 
   // 不在此处 await unlock，保持 iOS Safari 点击手势链不断裂
   if (!audioManager.isUnlocked) {
     audioManager.unlock();
   }
 
-  // 0. 网易云手机端短链（163cn.tv）浏览器受 CORS 限制无法展开，给出明确指引
+  // 尝试提取分享文案里的歌名（如《不设防禁区》）
+  const titleMatch = rawInput.match(/《([^》]+)》/);
+  const extractedTitle = titleMatch ? titleMatch[1] : null;
+
+  let raw = rawInput;
   if (/163cn\.tv/i.test(raw) && !/[?&]id=\d+|\/(?:song|playlist)\/\d+/i.test(raw)) {
-    vinylTrackName.textContent = '短链接请先在浏览器打开，复制含 id=数字 的完整链接';
-    return;
+    vinylTrackName.textContent = '正在解析网易云短链接…';
+    raw = await resolveShortUrlIfNeeded(raw);
+    if (!/[?&]id=\d+|\/(?:song|playlist)\/\d+/i.test(raw)) {
+      vinylTrackName.textContent = '短链接解析超时，请稍后重试或复制带 id 的链接';
+      return;
+    }
   }
 
-  // 1. 自动识别网易云音乐单曲 / 歌单链接（兼容桌面端、移动端 m/song 及 /song/数字）
-  const isNetease = /163\.com/i.test(raw);
+  // 1. 自动识别网易云音乐单曲 / 歌单链接（兼容桌面端、移动端 m/song、163cn.tv 展开后及 /song/数字）
+  const isNetease = /163\.com|163cn\.tv/i.test(raw);
   const playlistMatch =
     raw.match(/playlist\?[^#\s]*id=(\d+)/i) || raw.match(/\/playlist\/(\d+)/i);
   const songMatch =
@@ -835,19 +861,20 @@ async function handlePlayOnlineMusicUrl() {
     const isPlaylist = Boolean(playlistMatch);
     const id = isPlaylist ? playlistMatch[1] : songMatch[1];
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const displayName = extractedTitle || (isPlaylist ? `网易云歌单 #${id}` : `网易云单曲 #${id}`);
 
     // 单曲优先尝试官方 MP3 外链直链（支持秦彻讲话自动压低音量）
     if (!isPlaylist) {
       const outerMp3 = `https://music.163.com/song/media/outer/url?id=${id}.mp3`;
       clearVinylEmbed();
       try {
-        await audioManager.loadCustomBgmUrl(outerMp3, `网易云单曲 #${id}`);
+        await audioManager.loadCustomBgmUrl(outerMp3, displayName);
         syncBgmUiState();
         audioManager.playSfx('chime');
         triggerDialogue('CUSTOM_BGM');
         return;
       } catch {
-        // 手机端或直链受限时自动回退至网易云官方外链播放器
+        // iOS 异步短链展开后若系统拦截自动播放，或直链受限，自动回退至网易云官方外链播放器
       }
     }
 
@@ -857,11 +884,7 @@ async function handlePlayOnlineMusicUrl() {
     vinylEmbedIframe.src = embedUrl;
     vinylEmbedWrap.classList.remove('hidden');
     audioManager.setExternalEmbedPlaying(
-      isMobile
-        ? `网易云 #${id}（请点下方 ▶ 播放）`
-        : isPlaylist
-          ? `网易云歌单 #${id}`
-          : `网易云单曲 #${id}`,
+      isMobile ? `${displayName}（点下方 ▶ 播放）` : displayName,
     );
     syncBgmUiState();
     audioManager.playSfx('chime');
@@ -879,13 +902,18 @@ async function handlePlayOnlineMusicUrl() {
   const directUrl = urlMatch[0];
   clearVinylEmbed();
   try {
-    const cleanName = decodeURIComponent(directUrl.split('/').pop()?.split('?')[0] || '在线黑胶音乐').replace(/\.[^/.]+$/, '');
+    const cleanName =
+      extractedTitle ||
+      decodeURIComponent(directUrl.split('/').pop()?.split('?')[0] || '在线黑胶音乐').replace(
+        /\.[^/.]+$/,
+        '',
+      );
     await audioManager.loadCustomBgmUrl(directUrl, cleanName || '在线黑胶音乐');
     syncBgmUiState();
     audioManager.playSfx('chime');
     triggerDialogue('CUSTOM_BGM');
   } catch {
-    vinylTrackName.textContent = '该外链暂不支持直接播放，请换网易云完整链接或本地 MP3';
+    vinylTrackName.textContent = '该外链暂不支持直接播放，请换网易云链接或本地 MP3';
   }
 }
 
