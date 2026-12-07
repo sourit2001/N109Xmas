@@ -212,23 +212,26 @@ export class AudioManager {
 
   /**
    * 播放任意在线音频直链（MP3 / WAV / OGG / M4A 等）
+   * 注意：必须在用户点击的同步调用栈内直接调用 audio.play()，以兼容 iOS Safari
    */
-  async loadCustomBgmUrl(url, displayName = '在线黑胶音乐') {
+  loadCustomBgmUrl(url, displayName = '在线黑胶音乐') {
     if (!this.isUnlocked) {
-      await this.unlock();
+      this.unlock();
     }
     this._stopAllBgmSources();
 
-    const audio = new Audio(url);
+    const audio = new Audio();
+    audio.preload = 'auto';
     audio.loop = true;
+    audio.playsInline = true;
     audio.volume = this._targetBgmGain();
+    audio.src = url;
     this.bgmDirectAudio = audio;
     this.customBgmTrackName = displayName;
     this.isCustomBgm = true;
     this.bgmMuted = false;
     this._applyGainsSmooth(0.2);
-    await audio.play();
-    return displayName;
+    return audio.play().then(() => displayName);
   }
 
   /**
